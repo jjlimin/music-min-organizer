@@ -1,0 +1,13 @@
+[
+  { "name": "empty", "input": "", "chunks": [] },
+  { "name": "only blank lines", "input": "\n\n  \n\t\n", "chunks": [] },
+  { "name": "single chunk", "input": "Line one\nLine two", "chunks": ["Line one\nLine two"] },
+  { "name": "two chunks", "input": "A1\nA2\n\nB1\nB2", "chunks": ["A1\nA2", "B1\nB2"] },
+  { "name": "windows line endings", "input": "A1\r\nA2\r\n\r\nB1", "chunks": ["A1\nA2", "B1"] },
+  { "name": "old mac line endings", "input": "A1\rA2\r\rB1", "chunks": ["A1\nA2", "B1"] },
+  { "name": "many blank lines", "input": "A\n\n\n\nB", "chunks": ["A", "B"] },
+  { "name": "whitespace-only line splits", "input": "A\n   \nB\n\t\nC", "chunks": ["A", "B", "C"] },
+  { "name": "trailing spaces trimmed", "input": "A1   \nA2\t\n\nB1 ", "chunks": ["A1\nA2", "B1"] },
+  { "name": "leading indentation kept", "input": "  Refrain:\n    Here I am", "chunks": ["  Refrain:\n    Here I am"] },
+  { "name": "leading and trailing blank lines", "input": "\n\nA\nB\n\n\n", "chunks": ["A\nB"] }
+]

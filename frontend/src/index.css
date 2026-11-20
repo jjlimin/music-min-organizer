@@ -104,3 +104,47 @@ button.icon { padding: 0.3rem 0.55rem; }
   .topbar { flex-wrap: wrap; gap: 0.6rem 1rem; }
   .topbar nav { order: 3; flex-basis: 100%; }
 }
+
+/* Slides (preview + editor) */
+.label-like { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.3rem; }
+.lyrics-editor { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.lyrics-editor textarea { font-family: ui-monospace, Consolas, monospace; font-size: 0.9rem; line-height: 1.45; }
+.slides { display: flex; flex-direction: column; gap: 0.5rem; }
+.slides.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.slide {
+  position: relative; aspect-ratio: 16 / 9; background: #000; color: #fff; border-radius: 6px;
+  display: flex; align-items: center; justify-content: center; padding: 0.75rem 1rem; overflow: hidden;
+}
+.slide-text { text-align: center; font-size: 0.82rem; line-height: 1.35; width: 100%; }
+.slide-line { white-space: pre-wrap; }
+.slide-title .slide-label { color: #b8b8b8; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; }
+.slide-title .slide-song { font-size: 1.05rem; font-weight: 700; }
+.slide-num { position: absolute; bottom: 4px; right: 8px; font-size: 0.65rem; color: #888; }
+.slide-split {
+  display: block; width: 100%; height: 8px; padding: 0; margin: 0; border: none; border-radius: 0;
+  background: transparent; position: relative; cursor: row-resize;
+}
+.slide-split span { display: none; }
+.slide-split:hover, .slide-split:focus-visible { background: transparent; }
+.slide-split:hover::before, .slide-split:focus-visible::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 50%; border-top: 2px dashed #f5c542;
+}
+.slide-split:hover span, .slide-split:focus-visible span {
+  display: block; position: absolute; right: 0; top: -0.55rem; font-size: 0.65rem; color: #000;
+  background: #f5c542; padding: 0 0.35rem; border-radius: 4px; font-weight: 700;
+}
+.slide-join {
+  align-self: center; font-size: 0.75rem; padding: 0.1rem 0.6rem; color: var(--muted); border-style: dashed;
+}
+
+/* Chord sheets */
+.chord-image img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+.chord-pdf { display: flex; flex-direction: column; gap: 0.6rem; align-items: flex-start; }
+.chord-pdf object { width: 100%; height: 70vh; border: 1px solid var(--border); border-radius: 6px; background: #fff; }
+
+@media (max-width: 800px) {
+  .lyrics-editor { grid-template-columns: 1fr; }
+}
+.lyrics-editor .slides { max-width: 380px; }
+.lyrics-editor .slide-join { align-self: center; }
+.card .chord-image img { max-height: 420px; }
