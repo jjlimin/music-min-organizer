@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
 import DuplicateDialog from '../components/DuplicateDialog.tsx'
+import EventExports from '../components/EventExports.tsx'
 import LineupEditor, { newKey, type DraftItem } from '../components/LineupEditor.tsx'
 import type { EventDetail, EventInput, LineupItemInput, Song, Suggestions } from '../types.ts'
 
@@ -241,6 +242,8 @@ export default function EventEditPage() {
           labels={suggestions.data?.labels ?? []}
         />
       </section>
+
+      {!isNew && event.data && <EventExports event={event.data} dirty={dirty} />}
 
       {!isNew && (
         <div className="row">

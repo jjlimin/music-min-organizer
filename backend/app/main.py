@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from . import auth
 from .config import Settings, load_settings
 from .db import init_db, make_engine
-from .routers import events, songs, team
+from .routers import events, exports, songs, team
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -27,6 +27,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     admin.include_router(songs.router)
     admin.include_router(events.router)
     admin.include_router(team.admin_router)
+    admin.include_router(exports.router)
     app.include_router(admin)
 
     # Read-only team API: no login, secret token in the URL.
