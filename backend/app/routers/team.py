@@ -1,0 +1,95 @@
+"""Team share link: admin endpoints to view/regenerate it, and the read-only team API."""
+
+import secrets
+import socket
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlmodel import Session, select
+
+from ..db import get_session
+from ..models import Event, Setting, Song
+from ..schemas import EventOut, EventSummary, event_out, event_summaries
+from .songs import chord_file_response
+
+TOKEN_KEY = "team_token"
+
+
+def _new_token() -> str:
+    return secrets.token_urlsafe(32)
+
+
+def get_or_create_token(session: Session) -> str:
+    setting = session.get(Setting, TOKEN_KEY)
+    if setting is None:
+        setting = Setting(key=TOKEN_KEY, value=_new_token())
+        session.add(setting)
+        session.commit()
+    return setting.value
+
+
+def _lan_addresses() -> list[str]:
+    """IPv4 addresses of this computer that phones on the same Wi-Fi may reach."""
+    addresses: set[str] = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = info[4][0]
+            if not ip.startswith("127."):
+                addresses.add(ip)
+    except OSError:
+        pass
+    return sorted(addresses)
+
+
+# ---- Admin side (mounted under /api/admin) ----
+
+admin_router = APIRouter(tags=["team link"])
+
+
+@admin_router.get("/team-link")
+def get_team_link(session: Session = Depends(get_session)):
+    return {"token": get_or_create_token(session), "lan_addresses": _lan_addresses()}
+
+
+@admin_router.post("/team-link/regenerate")
+def regenerate_team_link(session: Session = Depends(get_session)):
+    setting = session.get(Setting, TOKEN_KEY) or Setting(key=TOKEN_KEY, value="")
+    setting.value = _new_token()
+    session.add(setting)
+    session.commit()
+    return {"token": setting.value, "lan_addresses": _lan_addresses()}
+
+
+# ---- Team side: read-only, no login, token in the URL ----
+
+
+def require_team_token(token: str, session: Session = Depends(get_session)) -> None:
+    current = session.get(Setting, TOKEN_KEY)
+    if current is None or not secrets.compare_digest(token.encode(), current.value.encode()):
+        raise HTTPException(status_code=404, detail="This team link is not valid")
+
+
+team_router = APIRouter(
+    prefix="/api/team/{token}", tags=["team"], dependencies=[Depends(require_team_token)]
+)
+
+
+@team_router.get("/events", response_model=list[EventSummary])
+def team_events(session: Session = Depends(get_session)):
+    events = session.exec(select(Event).order_by(Event.date, Event.time, Event.id)).all()
+    return event_summaries(session, list(events))
+
+
+@team_router.get("/events/{event_id}", response_model=EventOut)
+def team_event(event_id: int, session: Session = Depends(get_session)):
+    event = session.get(Event, event_id)
+    if event is None:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return event_out(session, event)
+
+
+@team_router.get("/songs/{song_id}/chord-file")
+def team_chord_file(song_id: int, request: Request, session: Session = Depends(get_session)):
+    song = session.get(Song, song_id)
+    if song is None:
+        raise HTTPException(status_code=404, detail="Song not found")
+    return chord_file_response(request, song)
