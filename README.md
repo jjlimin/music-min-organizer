@@ -1,0 +1,131 @@
+# Music Ministry Organizer
+
+A local web app for a worship team or music ministry. The admin builds the lineup for each event (mass, conference, worship night) from a reusable song library. The team then opens one share link on their phones to see lyrics, chord sheets and YouTube references.
+
+- **Song library:** typed lyrics, one chord sheet (PDF, PNG or JPG), and a default YouTube link per song.
+- **Events:** an ordered lineup with labels (Entrance, Offertory, Morning Worship…), a per-event YouTube version, a playlist link, notes, and Draft/Final status.
+- **Duplicate:** copy last week's event to start the next one.
+- **Team link:** one read-only link with no accounts. Laid out for phones, with Lyrics/Chords tabs and Next/Previous buttons.
+- **Exports:** PowerPoint lyric slides, a condensed lyrics packet to print (as few pages as possible), and one merged PDF of all chord sheets.
+
+Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md)
+
+## Requirements
+
+- Python 3.12
+- Node.js 22 (with npm)
+
+## Setup (once)
+
+```bash
+git clone https://github.com/jjlimin/music-min-organizer.git
+cd music-min-organizer
+
+# Backend
+python -m venv backend/.venv
+backend/.venv/Scripts/pip install -r backend/requirements-dev.txt     # Windows
+# backend/.venv/bin/pip install -r backend/requirements-dev.txt       # macOS / Linux
+
+# Frontend
+cd frontend
+npm ci
+npm run build
+cd ..
+
+# Settings: copy the example and set your own password
+cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Edit `.env`:
+
+- `ADMIN_PASSWORD`: the password for the admin login page.
+- `SESSION_SECRET`: a long random string. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+
+## Run it
+
+Use one command after `npm run build`. FastAPI serves both the app and the API:
+
+```bash
+cd backend
+.venv/Scripts/python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+```
+
+Open http://localhost:8000 and log in with your `ADMIN_PASSWORD`.
+
+`--host 0.0.0.0` lets phones on the same Wi-Fi reach the app. The first time, Windows may ask whether to allow Python through the firewall; allow it on **private** networks. Leave `--host 0.0.0.0` out if only this computer should use the app.
+
+### Development mode (live reload of the frontend)
+
+Run these in two terminals:
+
+```bash
+# 1) API on :8000
+cd backend
+.venv/Scripts/python -m uvicorn app.main:create_app --factory --port 8000
+
+# 2) React dev server on :5173 (forwards /api to :8000)
+cd frontend
+npm run dev
+```
+
+Open http://localhost:5173. After changing backend code, restart the API.
+
+## Sharing with the team
+
+1. Go to **Settings** and copy the **team link**.
+2. Phones can't open `localhost`. While you run the app on your computer, Settings also lists your computer's Wi-Fi addresses (for example `http://192.168.1.20:8000/t/…`). Send that address to the group chat. Phones must be on the same Wi-Fi.
+3. **Make a new link…** replaces the link. Use it if the link leaks. The old link stops working right away.
+
+Reaching phones outside your Wi-Fi needs hosting, which this prototype doesn't include yet.
+
+## Printing
+
+On an event page, under **Print & export**:
+
+- **Download PowerPoint:** a title slide per song, then one slide per stanza. A blank line in the lyrics starts a new slide. In the song editor you can also split or join slides from the preview.
+- **Print lyrics:** a condensed packet for singers. Choose 1–3 columns and the font size, then print or "Save as PDF".
+- **Download chord packet:** all chord sheets in lineup order, in one PDF. If some songs have no chord sheet, the app lists them first.
+
+## Your data
+
+Everything lives in `data/`, which git ignores:
+
+- `data/app.db`: songs, events and lineups (SQLite)
+- `data/uploads/`: uploaded chord sheets
+
+To back up, stop the app and copy the whole `data/` folder. To restore, put the folder back.
+
+## Tests
+
+```bash
+# Backend unit/API tests
+cd backend && .venv/Scripts/python -m pytest -q
+
+# Frontend unit tests
+cd frontend && npm test
+
+# End-to-end journey through the real UI (uses a throwaway data folder)
+backend/.venv/Scripts/python -m playwright install chromium   # once
+cd frontend && npm run build && cd ..
+backend/.venv/Scripts/python e2e/journey.py
+```
+
+The journey script follows the main flow from the spec:
+
+1. Create 11 songs with chord sheets.
+2. Build a 10-song mass and reorder it.
+3. Duplicate the mass and swap a song.
+4. Walk the lineup on a phone-size screen through the team link.
+5. Download the slides and the chord packet, and print the lyrics packet.
+
+It then checks the database, the uploads folder and every downloaded file.
+
+## Project layout
+
+```
+backend/   FastAPI + SQLModel (SQLite); app/routers/*, app/exports/{slides,chords}.py, tests/
+frontend/  React + TypeScript (Vite); src/pages/* (admin), src/pages/team/* (team view)
+shared/    test fixtures used by both backend and frontend (lyrics → slides rule)
+e2e/       end-to-end journey script (Playwright)
+plans/     brainstorm, spec and database design
+```
