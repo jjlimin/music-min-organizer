@@ -174,7 +174,11 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         dialog.locator("button.primary").click()
         page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit() and not u.endswith(f"/{mass_id}"))
         copy_id = int(page.url.rsplit("/", 1)[1])
+        copy_date = (next_sunday + dt.timedelta(days=7)).isoformat()
+        expect(page.get_by_label("Date")).to_have_value(copy_date)  # the copy's form is loaded
+        expect(page.locator("text=Saved")).to_have_count(0)  # no stale message from the original
         page.get_by_test_id("lineup-row").nth(9).locator("select").select_option(str(songs[10]["id"]))
+        expect(page.locator("text=Unsaved changes")).to_be_visible()
         page.click("button:has-text('Save')")
         expect(page.locator("text=Saved")).to_be_visible()
 
