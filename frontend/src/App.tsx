@@ -2,10 +2,14 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import AdminLayout from './components/AdminLayout.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import EventsPage from './pages/EventsPage.tsx'
+import EventEditPage from './pages/EventEditPage.tsx'
 import SongsPage from './pages/SongsPage.tsx'
 import SongEditPage from './pages/SongEditPage.tsx'
-import EventEditPage from './pages/EventEditPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
+import TeamLayout from './pages/team/TeamLayout.tsx'
+import TeamHome from './pages/team/TeamHome.tsx'
+import TeamEvent from './pages/team/TeamEvent.tsx'
+import TeamSong from './pages/team/TeamSong.tsx'
 
 export default function App() {
   return (
@@ -19,6 +23,11 @@ export default function App() {
           <Route path="songs" element={<SongsPage />} />
           <Route path="songs/:id" element={<SongEditPage />} />
           <Route path="settings" element={<SettingsPage />} />
+        </Route>
+        <Route path="/t/:token" element={<TeamLayout />}>
+          <Route index element={<TeamHome />} />
+          <Route path="events/:eventId" element={<TeamEvent />} />
+          <Route path="events/:eventId/items/:itemId" element={<TeamSong />} />
         </Route>
         <Route path="*" element={<p className="page">Page not found.</p>} />
       </Routes>
