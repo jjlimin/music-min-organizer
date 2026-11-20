@@ -12,6 +12,8 @@ class Settings:
     data_dir: Path
     admin_password: str
     session_secret: str
+    # Built React app to serve (frontend/dist). None = API only (dev mode uses Vite instead).
+    frontend_dir: Path | None = None
 
     @property
     def db_path(self) -> Path:
@@ -33,4 +35,10 @@ def load_settings() -> Settings:
     data_dir = Path(os.environ.get("DATA_DIR", "data"))
     if not data_dir.is_absolute():
         data_dir = PROJECT_ROOT / data_dir
-    return Settings(data_dir=data_dir, admin_password=password, session_secret=secret)
+    frontend_dir = PROJECT_ROOT / "frontend" / "dist"
+    return Settings(
+        data_dir=data_dir,
+        admin_password=password,
+        session_secret=secret,
+        frontend_dir=frontend_dir if (frontend_dir / "index.html").is_file() else None,
+    )

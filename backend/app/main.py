@@ -1,6 +1,14 @@
-"""App entry point. Run with: uvicorn app.main:create_app --factory --reload"""
+"""App entry point.
 
-from fastapi import APIRouter, Depends, FastAPI
+Run with: uvicorn app.main:create_app --factory --port 8000
+If frontend/dist exists (after `npm run build`), the app is served on the same port.
+"""
+
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from . import auth
 from .config import Settings, load_settings
@@ -33,4 +41,22 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Read-only team API: no login, secret token in the URL.
     app.include_router(team.team_router)
 
+    if settings.frontend_dir:
+        serve_frontend(app, settings.frontend_dir)
+
     return app
+
+
+def serve_frontend(app: FastAPI, dist: Path) -> None:
+    """Serve the built React app; unknown paths get index.html so client-side routes work."""
+    dist = dist.resolve()
+    app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="Not found")
+        candidate = (dist / full_path).resolve()
+        if full_path and candidate.is_file() and dist in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(dist / "index.html")

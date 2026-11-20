@@ -77,6 +77,17 @@ export default function EventEditPage() {
   const [busy, setBusy] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
 
+  // Moving to a different event (e.g. after Duplicate) must not carry over "Saved" or errors.
+  // Going from "new" to the just-created id keeps the "Saved" message.
+  const prevRouteId = useRef(id)
+  useEffect(() => {
+    if (prevRouteId.current !== id && prevRouteId.current !== 'new') {
+      setMessage('')
+      setError('')
+    }
+    prevRouteId.current = id
+  }, [id])
+
   const loadedId = useRef<number | null>(null)
   useEffect(() => {
     if (event.data && loadedId.current !== event.data.id) {
