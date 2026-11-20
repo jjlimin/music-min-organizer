@@ -1,12 +1,14 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 import { api } from '../api.ts'
 import { formatDate, splitByDate } from '../format.ts'
+import DuplicateDialog from '../components/DuplicateDialog.tsx'
 import type { EventSummary } from '../types.ts'
 
-function EventRow({ e }: { e: EventSummary }) {
+function EventRow({ e, onDuplicate }: { e: EventSummary; onDuplicate: (e: EventSummary) => void }) {
   return (
-    <li>
+    <li className="event-li">
       <Link to={`/admin/events/${e.id}`}>
         <div className="row spread">
           <div>
@@ -24,6 +26,9 @@ function EventRow({ e }: { e: EventSummary }) {
           </div>
         </div>
       </Link>
+      <button type="button" className="icon" aria-label={`Duplicate ${e.name} ${e.date}`} onClick={() => onDuplicate(e)}>
+        Duplicate
+      </button>
     </li>
   )
 }
@@ -31,6 +36,7 @@ function EventRow({ e }: { e: EventSummary }) {
 export default function EventsPage() {
   const events = useQuery({ queryKey: ['events'], queryFn: () => api<EventSummary[]>('/api/admin/events') })
   const { upcoming, past } = splitByDate(events.data ?? [])
+  const [duplicating, setDuplicating] = useState<EventSummary | null>(null)
 
   return (
     <>
@@ -44,17 +50,18 @@ export default function EventsPage() {
       <h2>Upcoming</h2>
       {events.data && upcoming.length === 0 && <p className="muted">No upcoming events.</p>}
       <ul className="list" data-testid="upcoming">
-        {upcoming.map((e) => <EventRow key={e.id} e={e} />)}
+        {upcoming.map((e) => <EventRow key={e.id} e={e} onDuplicate={setDuplicating} />)}
       </ul>
 
       {past.length > 0 && (
         <details className="past">
           <summary><h2 style={{ display: 'inline' }}>Past events ({past.length})</h2></summary>
           <ul className="list" data-testid="past">
-            {past.map((e) => <EventRow key={e.id} e={e} />)}
+            {past.map((e) => <EventRow key={e.id} e={e} onDuplicate={setDuplicating} />)}
           </ul>
         </details>
       )}
+      {duplicating && <DuplicateDialog event={duplicating} onClose={() => setDuplicating(null)} />}
     </>
   )
 }

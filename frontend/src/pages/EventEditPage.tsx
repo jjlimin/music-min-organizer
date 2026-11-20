@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
+import DuplicateDialog from '../components/DuplicateDialog.tsx'
 import LineupEditor, { newKey, type DraftItem } from '../components/LineupEditor.tsx'
 import type { EventDetail, EventInput, LineupItemInput, Song, Suggestions } from '../types.ts'
 
@@ -73,6 +74,7 @@ export default function EventEditPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
 
   const loadedId = useRef<number | null>(null)
   useEffect(() => {
@@ -165,6 +167,16 @@ export default function EventEditPage() {
         <div className="row">
           {message && !dirty && <span className="ok small">{message}</span>}
           {dirty && <span className="muted small">Unsaved changes</span>}
+          {!isNew && (
+            <button
+              type="button"
+              disabled={dirty}
+              title={dirty ? 'Save your changes first' : 'Copy this event for another date'}
+              onClick={() => setDuplicating(true)}
+            >
+              Duplicate
+            </button>
+          )}
           <button className="primary" disabled={busy || !form.name.trim() || !form.date}>
             {busy ? 'Saving…' : 'Save'}
           </button>
@@ -234,6 +246,9 @@ export default function EventEditPage() {
         <div className="row">
           <button type="button" className="danger" onClick={remove}>Delete event</button>
         </div>
+      )}
+      {duplicating && event.data && (
+        <DuplicateDialog event={event.data} onClose={() => setDuplicating(false)} />
       )}
     </form>
   )

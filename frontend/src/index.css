@@ -165,3 +165,14 @@ details.past summary h2 { margin: 0; }
 }
 .lineup-row > *, .lineup-fields > *, .grid2 > * { min-width: 0; }
 .lineup-fields select { min-width: 0; width: 100%; }
+
+/* Event list rows with a side button */
+.list > li.event-li { display: flex; align-items: center; gap: 0.5rem; padding-right: 0.6rem; }
+.list > li.event-li > a { flex: 1; min-width: 0; }
+
+/* Dialog */
+.dialog {
+  border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem;
+  width: min(420px, calc(100vw - 32px)); background: var(--surface); color: var(--text);
+}
+.dialog::backdrop { background: rgb(0 0 0 / 0.4); }

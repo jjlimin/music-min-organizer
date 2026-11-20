@@ -1,4 +1,7 @@
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, Response
+from pydantic import BaseModel, field_validator
 from sqlmodel import Session, col, delete, select
 
 from ..db import get_session
@@ -105,3 +108,51 @@ def suggestions(session: Session = Depends(get_session)):
         "event_types": _merge(BUILTIN_EVENT_TYPES, list(used_types)),
         "labels": _merge(BUILTIN_LABELS, list(used_labels)),
     }
+
+
+class DuplicateIn(BaseModel):
+    name: str
+    date: dt.date
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("name is required")
+        return v
+
+
+@router.post("/events/{event_id}/duplicate", response_model=EventOut, status_code=201)
+def duplicate_event(event_id: int, body: DuplicateIn, session: Session = Depends(get_session)):
+    """Copy an event and its whole lineup. Songs are shared, not copied. The copy starts as a draft."""
+    original = get_event_or_404(session, event_id)
+    copy = Event(
+        name=body.name,
+        date=body.date,
+        event_type=original.event_type,
+        time=original.time,
+        location=original.location,
+        notes=original.notes,
+        playlist_url=original.playlist_url,
+        status="draft",
+    )
+    session.add(copy)
+    session.flush()
+    items = session.exec(
+        select(LineupItem).where(LineupItem.event_id == event_id).order_by(LineupItem.position)
+    ).all()
+    for item in items:
+        session.add(
+            LineupItem(
+                event_id=copy.id,
+                song_id=item.song_id,
+                position=item.position,
+                label=item.label,
+                youtube_url_override=item.youtube_url_override,
+                note=item.note,
+            )
+        )
+    session.commit()
+    session.refresh(copy)
+    return event_out(session, copy)
