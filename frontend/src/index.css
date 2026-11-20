@@ -148,3 +148,20 @@ button.icon { padding: 0.3rem 0.55rem; }
 .lyrics-editor .slides { max-width: 380px; }
 .lyrics-editor .slide-join { align-self: center; }
 .card .chord-image img { max-height: 420px; }
+
+/* Lineup editor */
+.lineup-edit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.lineup-row { display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.75rem; align-items: start; padding: 0.75rem; }
+.lineup-pos { font-weight: 800; font-size: 1.1rem; color: var(--accent); padding-top: 1.6rem; text-align: center; }
+.lineup-fields { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr); gap: 0.6rem; }
+.lineup-actions { display: flex; flex-direction: column; gap: 0.3rem; padding-top: 1.5rem; }
+details.past summary { cursor: pointer; margin: 1.5rem 0 0.75rem; }
+details.past summary h2 { margin: 0; }
+@media (max-width: 700px) {
+  .lineup-row { grid-template-columns: 1.5rem 1fr; }
+  .lineup-fields { grid-template-columns: 1fr; }
+  .lineup-actions { grid-column: 2; flex-direction: row; padding-top: 0; }
+  .lineup-pos { padding-top: 0.2rem; }
+}
+.lineup-row > *, .lineup-fields > *, .grid2 > * { min-width: 0; }
+.lineup-fields select { min-width: 0; width: 100%; }

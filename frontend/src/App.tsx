@@ -4,6 +4,7 @@ import LoginPage from './pages/LoginPage.tsx'
 import EventsPage from './pages/EventsPage.tsx'
 import SongsPage from './pages/SongsPage.tsx'
 import SongEditPage from './pages/SongEditPage.tsx'
+import EventEditPage from './pages/EventEditPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
 
 export default function App() {
@@ -14,6 +15,7 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<EventsPage />} />
+          <Route path="events/:id" element={<EventEditPage />} />
           <Route path="songs" element={<SongsPage />} />
           <Route path="songs/:id" element={<SongEditPage />} />
           <Route path="settings" element={<SettingsPage />} />

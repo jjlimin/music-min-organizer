@@ -1,8 +1,60 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+import { api } from '../api.ts'
+import { formatDate, splitByDate } from '../format.ts'
+import type { EventSummary } from '../types.ts'
+
+function EventRow({ e }: { e: EventSummary }) {
+  return (
+    <li>
+      <Link to={`/admin/events/${e.id}`}>
+        <div className="row spread">
+          <div>
+            <strong>{e.name}</strong>
+            {e.event_type && <span className="muted"> · {e.event_type}</span>}
+            <div className="muted small">
+              {formatDate(e.date)}
+              {e.time && ` · ${e.time}`}
+              {e.location && ` · ${e.location}`}
+            </div>
+          </div>
+          <div className="row small">
+            <span className="muted">{e.item_count} song{e.item_count === 1 ? '' : 's'}</span>
+            <span className={`badge ${e.status}`}>{e.status}</span>
+          </div>
+        </div>
+      </Link>
+    </li>
+  )
+}
+
 export default function EventsPage() {
+  const events = useQuery({ queryKey: ['events'], queryFn: () => api<EventSummary[]>('/api/admin/events') })
+  const { upcoming, past } = splitByDate(events.data ?? [])
+
   return (
     <>
-      <h1>Events</h1>
-      <p className="muted">Events will appear here.</p>
+      <div className="row spread">
+        <h1>Events</h1>
+        <Link className="button primary" to="/admin/events/new">+ New event</Link>
+      </div>
+      {events.isError && <p className="error">{events.error.message}</p>}
+      {events.isPending && <p className="muted">Loading…</p>}
+
+      <h2>Upcoming</h2>
+      {events.data && upcoming.length === 0 && <p className="muted">No upcoming events.</p>}
+      <ul className="list" data-testid="upcoming">
+        {upcoming.map((e) => <EventRow key={e.id} e={e} />)}
+      </ul>
+
+      {past.length > 0 && (
+        <details className="past">
+          <summary><h2 style={{ display: 'inline' }}>Past events ({past.length})</h2></summary>
+          <ul className="list" data-testid="past">
+            {past.map((e) => <EventRow key={e.id} e={e} />)}
+          </ul>
+        </details>
+      )}
     </>
   )
 }

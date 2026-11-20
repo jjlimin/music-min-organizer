@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, FastAPI
 from . import auth
 from .config import Settings, load_settings
 from .db import init_db, make_engine
-from .routers import songs
+from .routers import events, songs
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,6 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Sub-routers must be added before `admin` is included in the app.
     admin = APIRouter(prefix="/api/admin", dependencies=[Depends(auth.require_admin)])
     admin.include_router(songs.router)
+    admin.include_router(events.router)
     app.include_router(admin)
 
     return app
