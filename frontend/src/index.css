@@ -199,3 +199,33 @@ details.past summary h2 { margin: 0; }
 .tabs button.on { background: var(--accent); color: #fff; }
 .prev-next { display: flex; justify-content: space-between; gap: 0.5rem; margin-top: 2rem; }
 .prev-next .button { max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+
+/* Condensed lyrics print packet. Always black on white, even in dark mode. */
+.print-controls { margin-bottom: 1rem; }
+.print-controls label { font-weight: 600; }
+.print-sheet {
+  --cols: 2; --font: 10.5pt;
+  background: #fff; color: #000; width: 8.5in; max-width: 100%; margin: 0 auto;
+  padding: 12mm; box-shadow: 0 2px 12px rgb(0 0 0 / 0.15);
+  font-family: Calibri, Carlito, 'Segoe UI', Arial, sans-serif; font-size: var(--font); line-height: 1.22;
+}
+.print-head { border-bottom: 1.5px solid #000; padding-bottom: 0.4em; margin-bottom: 0.6em; }
+.print-head h1 { font-size: 1.5em; margin: 0; }
+.print-meta { font-size: 0.95em; }
+.print-lineup {
+  margin: 0.35em 0 0; padding-left: 1.4em; columns: 3; column-gap: 1.2em; font-size: 0.9em;
+}
+.print-songs { column-count: var(--cols); column-gap: 7mm; column-rule: 0.5px solid #bbb; }
+.print-song h2 { font-size: 1.08em; margin: 0.55em 0 0.2em; }
+.print-label { font-weight: 400; text-transform: uppercase; font-size: 0.85em; letter-spacing: 0.03em; }
+.print-song .stanza { break-inside: avoid; page-break-inside: avoid; }
+.print-song p { margin: 0 0 0.45em; white-space: pre-wrap; }
+.print-note { font-style: italic; color: #444; }
+
+@page { margin: 12mm; }
+@media print {
+  .topbar, .print-controls { display: none !important; }
+  body, :root { background: #fff !important; }
+  .page { max-width: none; padding: 0; margin: 0; }
+  .print-sheet { width: auto; padding: 0; box-shadow: none; }
+}

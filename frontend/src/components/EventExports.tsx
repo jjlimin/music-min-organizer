@@ -24,6 +24,13 @@ export default function EventExports({ event, dirty }: Props) {
             Download PowerPoint
           </a>
         )}
+        {blocked ? (
+          <button type="button" disabled>Print lyrics</button>
+        ) : (
+          <a className="button" href={`/admin/events/${event.id}/print`} target="_blank" rel="noreferrer" data-testid="print-lyrics">
+            Print lyrics
+          </a>
+        )}
         <button type="button" className="link" onClick={() => setShowSlides((s) => !s)} disabled={empty}>
           {showSlides ? 'Hide slide preview' : 'Preview slides'}
         </button>

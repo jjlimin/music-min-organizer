@@ -6,6 +6,7 @@ import EventEditPage from './pages/EventEditPage.tsx'
 import SongsPage from './pages/SongsPage.tsx'
 import SongEditPage from './pages/SongEditPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
+import PrintLyricsPage from './pages/PrintLyricsPage.tsx'
 import TeamLayout from './pages/team/TeamLayout.tsx'
 import TeamHome from './pages/team/TeamHome.tsx'
 import TeamEvent from './pages/team/TeamEvent.tsx'
@@ -20,6 +21,7 @@ export default function App() {
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<EventsPage />} />
           <Route path="events/:id" element={<EventEditPage />} />
+          <Route path="events/:id/print" element={<PrintLyricsPage />} />
           <Route path="songs" element={<SongsPage />} />
           <Route path="songs/:id" element={<SongEditPage />} />
           <Route path="settings" element={<SettingsPage />} />
