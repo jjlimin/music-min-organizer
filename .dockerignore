@@ -1,0 +1,17 @@
+# Never put secrets or your data into the image
+.env
+data/
+
+# Local environments and build output
+**/.venv/
+**/node_modules/
+frontend/dist/
+**/__pycache__/
+**/.pytest_cache/
+
+# Not needed to run the app
+.git/
+plans/
+e2e/
+backend/tests/
+*.md

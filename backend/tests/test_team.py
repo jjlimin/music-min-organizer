@@ -80,3 +80,15 @@ def test_team_api_is_read_only(admin, client):
     assert client.put(f"{base}/songs/{song['id']}/chord-file").status_code == 405
     # The team link never unlocks admin endpoints.
     assert client.get("/api/admin/events").status_code == 401
+
+
+def test_lan_addresses_override_and_docker(admin, monkeypatch):
+    monkeypatch.setenv("LAN_ADDRESSES", "192.168.1.20, 10.0.0.5")
+    assert admin.get("/api/admin/team-link").json()["lan_addresses"] == ["192.168.1.20", "10.0.0.5"]
+    monkeypatch.delenv("LAN_ADDRESSES")
+    monkeypatch.setenv("RUNNING_IN_DOCKER", "1")
+    assert admin.get("/api/admin/team-link").json()["lan_addresses"] == []
+
+
+def test_health(client):
+    assert client.get("/api/health").json() == {"ok": True}

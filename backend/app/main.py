@@ -27,6 +27,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
 
+    @app.get("/api/health", include_in_schema=False)
+    def health():
+        return {"ok": True}
+
     app.include_router(auth.router)
 
     # Everything under /api/admin requires the admin login cookie.

@@ -1,5 +1,6 @@
 """Team share link: admin endpoints to view/regenerate it, and the read-only team API."""
 
+import os
 import secrets
 import socket
 
@@ -28,7 +29,16 @@ def get_or_create_token(session: Session) -> str:
 
 
 def _lan_addresses() -> list[str]:
-    """IPv4 addresses of this computer that phones on the same Wi-Fi may reach."""
+    """IPv4 addresses of this computer that phones on the same Wi-Fi may reach.
+
+    LAN_ADDRESSES (comma-separated) overrides detection. Inside Docker the container
+    only sees its own internal address, so nothing is guessed there.
+    """
+    configured = os.environ.get("LAN_ADDRESSES", "").strip()
+    if configured:
+        return [a.strip() for a in configured.split(",") if a.strip()]
+    if os.environ.get("RUNNING_IN_DOCKER"):
+        return []
     addresses: set[str] = set()
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
