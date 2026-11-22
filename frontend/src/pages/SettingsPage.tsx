@@ -69,6 +69,14 @@ export default function SettingsPage() {
                 ))}
               </div>
             )}
+            {isLocal && lanUrls.length === 0 && (
+              <p className="notice small" style={{ margin: 0 }}>
+                <strong>For phones on the same Wi-Fi</strong>, "localhost" won't work. Replace it with this
+                computer's Wi-Fi address (on Windows run <code>ipconfig</code> and use the IPv4 address), for
+                example <code>{`${protocol}//192.168.1.20${port ? `:${port}` : ''}${path}`}</code>. To show the
+                right address here, set <code>LAN_ADDRESSES</code> in <code>.env</code>.
+              </p>
+            )}
             <div>
               <button type="button" className="danger" onClick={regenerate}>Make a new link…</button>
             </div>

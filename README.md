@@ -10,7 +10,36 @@ A local web app for a worship team or music ministry. The admin builds the lineu
 
 Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md)
 
-## Requirements
+## Quick start with Docker (one command)
+
+You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/), running. You don't need Python or Node.
+
+```bash
+git clone https://github.com/jjlimin/music-min-organizer.git
+cd music-min-organizer
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: set ADMIN_PASSWORD and SESSION_SECRET
+
+docker compose up --build -d
+```
+
+Open http://localhost:8000 and log in.
+
+| Task | Command |
+|---|---|
+| Start, or rebuild after pulling new code | `docker compose up --build -d` |
+| Stop | `docker compose down` |
+| See logs | `docker compose logs -f` |
+| Check it's healthy | `docker compose ps` |
+
+- **Your data stays on your computer** in `./data`, which is mounted into the container. Stopping, rebuilding or deleting the container doesn't touch it.
+- **Phones:** inside Docker, the app can't detect your computer's Wi-Fi address. Find it with `ipconfig` (the IPv4 Address) and add `LAN_ADDRESSES=192.168.x.x` to `.env`, then run `docker compose up -d`. Settings will then show the phone link. Docker Desktop already accepts connections from your network on the port.
+- **Different port:** if port 8000 is taken, set `PORT=8080` in `.env`.
+- The container restarts on its own after a reboot, as long as Docker Desktop is running.
+
+The rest of this README covers running without Docker, for development.
+
+## Requirements (without Docker)
 
 - Python 3.12
 - Node.js 22 (with npm)
@@ -120,9 +149,20 @@ The journey script follows the main flow from the spec:
 
 It then checks the database, the uploads folder and every downloaded file.
 
+To run the same journey against the Docker image, start a container on an empty, throwaway data folder with the test password. Then point the script at it:
+
+```bash
+mkdir /tmp/mmo-e2e-data
+docker run -d --name mmo-e2e -p 8765:8000 -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=test \
+  -v /tmp/mmo-e2e-data:/app/data music-min-organizer
+backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir /tmp/mmo-e2e-data
+docker rm -f mmo-e2e
+```
+
 ## Project layout
 
 ```
+Dockerfile, docker-compose.yml   one-command run (see Quick start)
 backend/   FastAPI + SQLModel (SQLite); app/routers/*, app/exports/{slides,chords}.py, tests/
 frontend/  React + TypeScript (Vite); src/pages/* (admin), src/pages/team/* (team view)
 shared/    test fixtures used by both backend and frontend (lyrics → slides rule)

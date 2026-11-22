@@ -7,6 +7,12 @@ data in ./data is never touched.
     backend/.venv/Scripts/python e2e/journey.py      (Windows)
     backend/.venv/bin/python e2e/journey.py          (macOS / Linux)
 
+To test an app that is already running (for example the Docker container), point it at
+the URL and the data folder that server uses. The server must start with an EMPTY data
+folder and use the password below (E2E_PASSWORD, default "e2e-password"):
+
+    backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir <folder>
+
 Steps (from plans/project_spec.md, section 6.2):
  1. Log in; create 11 songs with lyrics, chord sheets (PDF / PNG / JPG) and YouTube links.
  2. Create "Sunday Mass" with 10 labeled songs, one YouTube override and a playlist; reorder.
@@ -16,6 +22,7 @@ Steps (from plans/project_spec.md, section 6.2):
 Then checks the database, uploads folder and every downloaded file.
 """
 
+import argparse
 import datetime as dt
 import os
 import socket
@@ -34,7 +41,7 @@ from pypdf import PdfReader, PdfWriter
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
-PASSWORD = "e2e-password"
+PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-password")
 LABELS = [
     "Entrance", "Gloria", "Responsorial Psalm", "Gospel Acclamation", "Offertory",
     "Holy", "Memorial Acclamation", "Lamb of God", "Communion", "Recessional",
@@ -78,7 +85,34 @@ def make_chord_file(folder: Path, n: int) -> tuple[Path, int]:
     return path, 1
 
 
+def wait_until_up(base: str) -> None:
+    for _ in range(150):
+        try:
+            urllib.request.urlopen(base + "/login", timeout=1)
+            return
+        except OSError:
+            time.sleep(0.2)
+    raise RuntimeError(f"server at {base} did not respond")
+
+
 def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--url", help="test an already-running server instead of starting one")
+    parser.add_argument("--data-dir", type=Path, help="data folder used by that server (required with --url)")
+    args = parser.parse_args()
+
+    if args.url:
+        if not args.data_dir:
+            parser.error("--data-dir is required with --url")
+        work = Path(tempfile.mkdtemp(prefix="mmo-e2e-"))
+        (work / "files").mkdir()
+        (work / "downloads").mkdir()
+        started = time.time()
+        wait_until_up(args.url.rstrip("/"))
+        result = run_journey(args.url.rstrip("/"), args.data_dir, work / "files", work / "downloads")
+        print(f"\nAll checks passed in {time.time() - started:.0f}s. Files kept in {work}")
+        return result
+
     dist = ROOT / "frontend" / "dist" / "index.html"
     if not dist.is_file():
         print("Build the frontend first: cd frontend && npm run build")
@@ -97,14 +131,7 @@ def main() -> int:
     )
     started = time.time()
     try:
-        for _ in range(100):
-            try:
-                urllib.request.urlopen(base + "/login", timeout=1)
-                break
-            except OSError:
-                time.sleep(0.2)
-        else:
-            raise RuntimeError("server did not start")
+        wait_until_up(base)
         result = run_journey(base, data_dir, files_dir, downloads)
     finally:
         server.terminate()
@@ -162,7 +189,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         page.get_by_label("Move item 6 up").click()
         page.click("button:has-text('Save')")
         page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit())
-        expect(page.locator("text=Saved")).to_be_visible()
+        expect(page.get_by_text("Saved", exact=True)).to_be_visible()
         mass_id = int(page.url.rsplit("/", 1)[1])
         order = [songs[i] for i in (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)]
 
@@ -176,11 +203,11 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         copy_id = int(page.url.rsplit("/", 1)[1])
         copy_date = (next_sunday + dt.timedelta(days=7)).isoformat()
         expect(page.get_by_label("Date")).to_have_value(copy_date)  # the copy's form is loaded
-        expect(page.locator("text=Saved")).to_have_count(0)  # no stale message from the original
+        expect(page.get_by_text("Saved", exact=True)).to_have_count(0)  # no stale message from the original
         page.get_by_test_id("lineup-row").nth(9).locator("select").select_option(str(songs[10]["id"]))
         expect(page.locator("text=Unsaved changes")).to_be_visible()
         page.click("button:has-text('Save')")
-        expect(page.locator("text=Saved")).to_be_visible()
+        expect(page.get_by_text("Saved", exact=True)).to_be_visible()
 
         print("4. Team link on a phone, no login")
         page.goto(base + "/admin/settings")

@@ -1,0 +1,12 @@
+# Start everything:  docker compose up --build -d
+# Stop:              docker compose down
+services:
+  app:
+    build: .
+    image: music-min-organizer
+    ports:
+      - "${PORT:-8000}:8000"
+    env_file: .env # ADMIN_PASSWORD, SESSION_SECRET, optional LAN_ADDRESSES
+    volumes:
+      - ./data:/app/data # database + chord sheets stay on your computer
+    restart: unless-stopped
