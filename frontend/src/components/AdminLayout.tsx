@@ -1,6 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { CalendarDays, LogOut, Music, Settings } from 'lucide-react'
 import { api, ApiError } from '../api.ts'
+
+const NAV = [
+  { to: '/admin', label: 'Events', icon: CalendarDays, end: true },
+  { to: '/admin/songs', label: 'Songs', icon: Music, end: false },
+  { to: '/admin/settings', label: 'Settings', icon: Settings, end: false },
+]
 
 export default function AdminLayout() {
   const location = useLocation()
@@ -22,15 +29,20 @@ export default function AdminLayout() {
 
   return (
     <div className="admin">
-      <header className="topbar">
-        <span className="brand">Music Ministry</span>
-        <nav>
-          <NavLink to="/admin" end>Events</NavLink>
-          <NavLink to="/admin/songs">Songs</NavLink>
-          <NavLink to="/admin/settings">Settings</NavLink>
-        </nav>
-        <button className="link" onClick={logout}>Log out</button>
-      </header>
+      {/* Left sidebar on desktop, bottom tab bar on phones (same markup, CSS switches the layout). */}
+      <nav className="sidebar" aria-label="Main">
+        <span className="sidebar-brand" aria-hidden="true">♪</span>
+        {NAV.map(({ to, label, icon: Icon, end }) => (
+          <NavLink key={to} to={to} end={end} className="nav-item">
+            <Icon size={22} aria-hidden="true" />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+        <button type="button" className="nav-item nav-logout" onClick={logout}>
+          <LogOut size={22} aria-hidden="true" />
+          <span>Log out</span>
+        </button>
+      </nav>
       <main className="page">
         <Outlet />
       </main>
