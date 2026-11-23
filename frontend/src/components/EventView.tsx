@@ -1,0 +1,77 @@
+import type { ReactNode } from 'react'
+import { Link } from 'react-router'
+import { Pencil } from 'lucide-react'
+import { formatDate } from '../format.ts'
+import type { EventDetail, LineupItem } from '../types.ts'
+
+type Props = {
+  event: EventDetail
+  /** Where each lineup row links to (team: the song view; admin: the song's edit page). */
+  itemHref: (item: LineupItem) => string
+  /** Admin only: controls at the top right of the details section (e.g. an Edit button). */
+  detailsAction?: ReactNode
+  /** Admin only: controls at the top right of the lineup section. */
+  lineupAction?: ReactNode
+  listTestId?: string
+}
+
+/** Read-only event page content, shared by the team view and the admin event page. */
+export default function EventView({ event: e, itemHref, detailsAction, lineupAction, listTestId }: Props) {
+  return (
+    <>
+      <section className="event-details">
+        <div className="section-head">
+          <h1>
+            {e.name} {e.status === 'draft' && <span className="badge draft">draft</span>}
+          </h1>
+          {detailsAction}
+        </div>
+        <p className="muted event-meta">
+          {e.event_type && `${e.event_type} · `}
+          {formatDate(e.date)}
+          {e.time && ` · ${e.time}`}
+          {e.location && ` · ${e.location}`}
+        </p>
+        {e.notes && <p className="notice" style={{ whiteSpace: 'pre-wrap' }}>{e.notes}</p>}
+        {e.playlist_url && (
+          <p>
+            <a className="button" href={e.playlist_url} target="_blank" rel="noreferrer">▶ Playlist on YouTube</a>
+          </p>
+        )}
+      </section>
+
+      <section className="event-lineup">
+        <div className="section-head">
+          <h2>Lineup</h2>
+          {lineupAction}
+        </div>
+        {e.lineup.length === 0 && <p className="muted">No songs yet.</p>}
+        <ol className="list team-lineup" data-testid={listTestId}>
+          {e.lineup.map((item, i) => (
+            <li key={item.id}>
+              <Link to={itemHref(item)}>
+                <span className="lineup-pos">{i + 1}</span>
+                <div>
+                  {item.label && <div className="item-label">{item.label}</div>}
+                  <strong>{item.song.title}</strong>
+                  {item.song.author && <span className="muted small"> · {item.song.author}</span>}
+                  {item.note && <div className="small muted">Note: {item.note}</div>}
+                </div>
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </>
+  )
+}
+
+/** The small "Edit" button used at the top right of an editable section. */
+export function EditButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className="edit-btn" aria-label={label} onClick={onClick}>
+      <Pencil size={16} aria-hidden="true" />
+      <span>Edit</span>
+    </button>
+  )
+}

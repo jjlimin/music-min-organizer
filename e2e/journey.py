@@ -15,8 +15,9 @@ folder and use the password below (E2E_PASSWORD, default "e2e-password"):
 
 Steps (from plans/project_spec.md, section 6.2):
  1. Log in; create 11 songs with lyrics, chord sheets (PDF / PNG / JPG) and YouTube links.
- 2. Create "Sunday Mass" with 10 labeled songs, one YouTube override and a playlist; reorder.
- 3. Duplicate it for the next week; swap one song.
+ 2. Create "Sunday Mass" from the "+ New event" popup; give it 10 labeled songs (one YouTube
+    override, two swapped). The lineup is set through the API until the add-song modal lands.
+ 3. Duplicate it for the next week from the home screen; swap one song.
  4. Open the team link at phone size with no login; walk the lineup with Next.
  5. Download the PowerPoint and chord packet; print the lyrics packet to PDF.
 Then checks the database, uploads folder and every downloaded file.
@@ -172,42 +173,49 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
             songs.append({"id": int(page.url.rsplit("/", 1)[1]), "title": title, "lyrics": lyrics, "pages": pages, "video": video})
         print(f"   {len(songs)} songs created")
 
-        print("2. Create Sunday Mass with 10 songs")
-        page.goto(base + "/admin/events/new")
-        page.get_by_label("Name").fill("Sunday Mass")
-        page.get_by_label("Type").fill("Mass")
-        page.get_by_label("Date").fill(next_sunday.isoformat())
-        page.get_by_label("Time").fill("09:00")
-        page.get_by_label("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLsundaymass")
-        for i, label in enumerate(LABELS):
-            page.click("text=+ Add song to lineup")
-            row = page.get_by_test_id("lineup-row").nth(i)
-            row.get_by_label("Label").fill(label)
-            row.locator("select").select_option(str(songs[i]["id"]))
-        page.get_by_test_id("lineup-row").nth(1).get_by_label("YouTube version for this event").fill("https://youtu.be/gloria-live")
-        # Reorder two items: swap Holy (6) and Offertory (5).
-        page.get_by_label("Move item 6 up").click()
-        page.click("button:has-text('Save')")
+        print("2. Create Sunday Mass, then give it 10 songs")
+        page.goto(base + "/admin")
+        page.get_by_role("button", name="+ New event").click()
+        dialog = page.locator("dialog[open]")
+        dialog.get_by_label("Name").fill("Sunday Mass")
+        dialog.get_by_label("Type").fill("Mass")
+        dialog.get_by_label("Date").fill(next_sunday.isoformat())
+        dialog.get_by_label("Time").fill("09:00")
+        dialog.get_by_label("YouTube playlist link").fill("https://www.youtube.com/playlist?list=PLsundaymass")
+        dialog.get_by_role("button", name="Create event").click()
         page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit())
-        expect(page.get_by_text("Saved", exact=True)).to_be_visible()
         mass_id = int(page.url.rsplit("/", 1)[1])
-        order = [songs[i] for i in (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)]
+        expect(page.get_by_role("heading", name="Sunday Mass")).to_be_visible()
+        expect(page.get_by_text("No songs yet.")).to_be_visible()
+        # Holy (6) placed before Offertory (5).
+        order_idx = (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)
+        order = [songs[i] for i in order_idx]
+        # TEMPORARY (until #25/#26 add the add-song modal and drag and drop): set the lineup via the API.
+        lineup = [
+            {"song_id": songs[i]["id"], "label": LABELS[i], "note": None,
+             "youtube_url_override": "https://youtu.be/gloria-live" if i == 1 else None}
+            for i in order_idx
+        ]
+        assert page.request.put(f"{base}/api/admin/events/{mass_id}/lineup", data=lineup).ok
+        page.reload()
+        expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
 
-        print("3. Duplicate for next week and swap one song")
-        page.click("button:has-text('Duplicate')")
-        dialog = page.locator("dialog")
+        print("3. Duplicate for next week (from the home screen) and swap one song")
+        page.goto(base + "/admin")
+        page.get_by_role("button", name=f"Duplicate Sunday Mass {next_sunday.isoformat()}").click()
+        dialog = page.locator("dialog[open]")
         expect(dialog.get_by_label("Name")).to_have_value("Sunday Mass")
-        dialog.get_by_label("Date").fill((next_sunday + dt.timedelta(days=7)).isoformat())
-        dialog.locator("button.primary").click()
-        page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit() and not u.endswith(f"/{mass_id}"))
-        copy_id = int(page.url.rsplit("/", 1)[1])
         copy_date = (next_sunday + dt.timedelta(days=7)).isoformat()
-        expect(page.get_by_label("Date")).to_have_value(copy_date)  # the copy's form is loaded
-        expect(page.get_by_text("Saved", exact=True)).to_have_count(0)  # no stale message from the original
-        page.get_by_test_id("lineup-row").nth(9).locator("select").select_option(str(songs[10]["id"]))
-        expect(page.locator("text=Unsaved changes")).to_be_visible()
-        page.click("button:has-text('Save')")
-        expect(page.get_by_text("Saved", exact=True)).to_be_visible()
+        dialog.get_by_label("Date").fill(copy_date)
+        dialog.locator("button.primary").click()
+        page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit())
+        copy_id = int(page.url.rsplit("/", 1)[1])
+        assert copy_id != mass_id
+        expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
+        # TEMPORARY (until #25): swap the last song via the API.
+        copy_lineup = [dict(x) for x in lineup]
+        copy_lineup[9]["song_id"] = songs[10]["id"]
+        assert page.request.put(f"{base}/api/admin/events/{copy_id}/lineup", data=copy_lineup).ok
 
         print("4. Team link on a phone, no login")
         page.goto(base + "/admin/settings")

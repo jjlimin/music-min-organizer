@@ -77,6 +77,8 @@ export default function Modal({ title, onClose, children, footer, onSubmit, dirt
       aria-labelledby={titleId}
       // Esc: the browser fires "cancel"; we decide whether to close.
       onCancel={(e) => {
+        // React bubbles a nested modal's "cancel" up here too; only handle our own.
+        if (e.target !== ref.current) return
         e.preventDefault()
         if (!askDiscard) requestClose()
       }}
@@ -87,7 +89,7 @@ export default function Modal({ title, onClose, children, footer, onSubmit, dirt
       onKeyDown={keepFocusInside}
     >
       {onSubmit ? (
-        <form onSubmit={submit} className="modal-content">{body}</form>
+        <form onSubmit={submit} className="modal-content" noValidate>{body}</form>
       ) : (
         <div className="modal-content">{body}</div>
       )}

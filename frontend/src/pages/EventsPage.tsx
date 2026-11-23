@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { api } from '../api.ts'
 import { formatDate, splitByDate } from '../format.ts'
 import DuplicateDialog from '../components/DuplicateDialog.tsx'
+import EventDetailsModal from '../components/EventDetailsModal.tsx'
 import type { EventSummary } from '../types.ts'
 
 function EventRow({ e, onDuplicate }: { e: EventSummary; onDuplicate: (e: EventSummary) => void }) {
@@ -37,12 +38,13 @@ export default function EventsPage() {
   const events = useQuery({ queryKey: ['events'], queryFn: () => api<EventSummary[]>('/api/admin/events') })
   const { upcoming, past } = splitByDate(events.data ?? [])
   const [duplicating, setDuplicating] = useState<EventSummary | null>(null)
+  const [creating, setCreating] = useState(false)
 
   return (
     <>
       <div className="row spread">
         <h1>Events</h1>
-        <Link className="button primary" to="/admin/events/new">+ New event</Link>
+        <button type="button" className="primary" onClick={() => setCreating(true)}>+ New event</button>
       </div>
       {events.isError && <p className="error">{events.error.message}</p>}
       {events.isPending && <p className="muted">Loading…</p>}
@@ -61,6 +63,7 @@ export default function EventsPage() {
           </ul>
         </details>
       )}
+      {creating && <EventDetailsModal onClose={() => setCreating(false)} />}
       {duplicating && <DuplicateDialog event={duplicating} onClose={() => setDuplicating(null)} />}
     </>
   )
