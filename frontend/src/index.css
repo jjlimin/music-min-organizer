@@ -162,22 +162,9 @@ button.icon { padding: 0.3rem 0.55rem; }
 .lyrics-editor .slide-join { align-self: center; }
 .card .chord-image img { max-height: 420px; }
 
-/* Lineup editor */
-.lineup-edit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.6rem; }
-.lineup-row { display: grid; grid-template-columns: 2rem 1fr auto; gap: 0.75rem; align-items: start; padding: 0.75rem; }
-.lineup-pos { font-weight: 800; font-size: 1.1rem; color: var(--accent); padding-top: 1.6rem; text-align: center; }
-.lineup-fields { display: grid; grid-template-columns: minmax(140px, 1fr) minmax(200px, 2fr); gap: 0.6rem; }
-.lineup-actions { display: flex; flex-direction: column; gap: 0.3rem; padding-top: 1.5rem; }
 details.past summary { cursor: pointer; margin: 1.5rem 0 0.75rem; }
 details.past summary h2 { margin: 0; }
-@media (max-width: 700px) {
-  .lineup-row { grid-template-columns: 1.5rem 1fr; }
-  .lineup-fields { grid-template-columns: 1fr; }
-  .lineup-actions { grid-column: 2; flex-direction: row; padding-top: 0; }
-  .lineup-pos { padding-top: 0.2rem; }
-}
-.lineup-row > *, .lineup-fields > *, .grid2 > * { min-width: 0; }
-.lineup-fields select { min-width: 0; width: 100%; }
+.grid2 > * { min-width: 0; }
 
 /* Event list rows with a side button */
 .list > li.event-li { display: flex; align-items: center; gap: 0.5rem; padding-right: 0.6rem; }
@@ -219,6 +206,27 @@ button.danger.solid { background: var(--danger); border-color: var(--danger); co
 .event-lineup .section-head { margin: 1.5rem 0 0.75rem; }
 .edit-btn { padding: 0.35rem 0.7rem; font-size: 0.85rem; color: var(--accent); background: var(--surface); }
 .edit-btn:hover { background: var(--accent-soft); }
+.edit-btn.icon-only { padding: 0.45rem; }
+.list > li.with-action { display: flex; align-items: center; gap: 0.25rem; padding-right: 0.6rem; }
+.list > li.with-action > a { flex: 1; min-width: 0; }
+.lineup-pos { font-weight: 800; font-size: 1.1rem; color: var(--accent); text-align: center; }
+
+/* Add-song picker and lineup item modals */
+.song-picker { display: flex; flex-direction: column; gap: 0.6rem; }
+.song-picker input[type=search] { font-size: 1.05rem; padding: 0.7rem 0.85rem; }
+.picker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
+.picker-option { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.75rem; border-radius: 8px; cursor: pointer; }
+.picker-option.active { background: var(--accent-soft); }
+.picker-option.new { color: var(--accent); font-weight: 600; border-top: 1px dashed var(--border); margin-top: 0.25rem; }
+.picker-hint { margin: 0.25rem 0; }
+.chosen-song { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.chosen-song .title-field { flex: 1; }
+.chosen-song .title-field input { font-size: 1.15rem; font-weight: 600; }
+.chosen-title { font-size: 1.2rem; }
+.extra-fields { border: none; margin: 0; padding: 0.75rem 0 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0.6rem; }
+.extra-title { grid-column: 1 / -1; margin: 0; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+.extra-fields label { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.extra-fields input { font-size: 0.9rem; padding: 0.4rem 0.6rem; }
 
 /* Team view (phone-first) */
 .team-bar { padding: 0.75rem 16px; background: var(--surface); border-bottom: 1px solid var(--border); }

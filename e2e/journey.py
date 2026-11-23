@@ -15,9 +15,9 @@ folder and use the password below (E2E_PASSWORD, default "e2e-password"):
 
 Steps (from plans/project_spec.md, section 6.2):
  1. Log in; create 11 songs with lyrics, chord sheets (PDF / PNG / JPG) and YouTube links.
- 2. Create "Sunday Mass" from the "+ New event" popup; give it 10 labeled songs (one YouTube
-    override, two swapped). The lineup is set through the API until the add-song modal lands.
- 3. Duplicate it for the next week from the home screen; swap one song.
+ 2. Create "Sunday Mass" from the "+ New event" popup; add 10 labeled songs (one YouTube
+    override) with the add-song popup.
+ 3. Duplicate it for the next week from the home screen; swap one song in its edit popup.
  4. Open the team link at phone size with no login; walk the lineup with Next.
  5. Download the PowerPoint and chord packet; print the lyrics packet to PDF.
 Then checks the database, uploads folder and every downloaded file.
@@ -187,17 +187,23 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         mass_id = int(page.url.rsplit("/", 1)[1])
         expect(page.get_by_role("heading", name="Sunday Mass")).to_be_visible()
         expect(page.get_by_text("No songs yet.")).to_be_visible()
-        # Holy (6) placed before Offertory (5).
+        # Holy (6) placed before Offertory (5). TEMPORARY (until #26 adds drag and drop): songs are
+        # added in the final order instead of being reordered.
         order_idx = (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)
         order = [songs[i] for i in order_idx]
-        # TEMPORARY (until #25/#26 add the add-song modal and drag and drop): set the lineup via the API.
-        lineup = [
-            {"song_id": songs[i]["id"], "label": LABELS[i], "note": None,
-             "youtube_url_override": "https://youtu.be/gloria-live" if i == 1 else None}
-            for i in order_idx
-        ]
-        assert page.request.put(f"{base}/api/admin/events/{mass_id}/lineup", data=lineup).ok
-        page.reload()
+        lineup = []
+        for i in order_idx:
+            page.get_by_role("button", name="Add song").click()
+            dialog = page.locator("dialog[open]")
+            page.keyboard.type(songs[i]["title"])  # search box is focused; exact match is the first option
+            dialog.get_by_role("option").first.click()
+            dialog.get_by_label("Label").fill(LABELS[i])
+            if i == 1:
+                dialog.get_by_label("YouTube link").fill("https://youtu.be/gloria-live")
+            dialog.get_by_role("button", name="Add to lineup").click()
+            expect(dialog).to_have_count(0)
+            lineup.append({"song_id": songs[i]["id"], "label": LABELS[i], "note": None,
+                           "youtube_url_override": "https://youtu.be/gloria-live" if i == 1 else None})
         expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
 
         print("3. Duplicate for next week (from the home screen) and swap one song")
@@ -212,10 +218,14 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         copy_id = int(page.url.rsplit("/", 1)[1])
         assert copy_id != mass_id
         expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
-        # TEMPORARY (until #25): swap the last song via the API.
-        copy_lineup = [dict(x) for x in lineup]
-        copy_lineup[9]["song_id"] = songs[10]["id"]
-        assert page.request.put(f"{base}/api/admin/events/{copy_id}/lineup", data=copy_lineup).ok
+        page.get_by_role("button", name="Edit song 10").click()
+        dialog = page.locator("dialog[open]")
+        dialog.get_by_role("button", name="Change song").click()
+        page.keyboard.type(songs[10]["title"])
+        dialog.get_by_role("option").first.click()
+        dialog.get_by_role("button", name="Save").click()
+        expect(dialog).to_have_count(0)
+        expect(page.get_by_test_id("lineup").locator("li").nth(9)).to_contain_text(songs[10]["title"])
 
         print("4. Team link on a phone, no login")
         page.goto(base + "/admin/settings")
