@@ -61,6 +61,9 @@ def serve_frontend(app: FastAPI, dist: Path) -> None:
         if full_path.startswith("api/"):
             raise HTTPException(status_code=404, detail="Not found")
         candidate = (dist / full_path).resolve()
-        if full_path and candidate.is_file() and dist in candidate.parents:
+        if full_path and candidate.is_file() and dist in candidate.parents and candidate.name != "index.html":
             return FileResponse(candidate)
-        return FileResponse(dist / "index.html")
+        # index.html names the current JS/CSS bundle, so the browser must re-check it on every
+        # load; otherwise an update only shows after a hard refresh. Files in /assets/ get a
+        # new name each build and can stay cached.
+        return FileResponse(dist / "index.html", headers={"Cache-Control": "no-cache"})
