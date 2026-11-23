@@ -11,8 +11,8 @@ type Props = {
   onSubmit?: (e: FormEvent) => void
   /** True when the user has typed something; closing then asks "Discard changes?" first. */
   dirty?: boolean
-  /** Visually smaller, for confirmations. */
-  size?: 'small' | 'normal'
+  /** small: confirmations; large: wide content such as the slide preview. */
+  size?: 'small' | 'normal' | 'large'
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'

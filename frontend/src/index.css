@@ -181,6 +181,7 @@ details.past summary h2 { margin: 0; }
 .modal { padding: 0; width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-shadow: 0 12px 40px rgb(36 31 46 / 0.18); }
 .modal[open] { display: flex; flex-direction: column; }
 .modal.small { width: min(400px, calc(100vw - 32px)); }
+.modal.large { width: min(960px, calc(100vw - 32px)); }
 /* Title and buttons stay put; only the body scrolls when the form is taller than the screen. */
 .modal-content { display: flex; flex-direction: column; gap: 0.9rem; padding: 1.25rem; min-height: 0; flex: 1; }
 .modal-title { margin: 0; font-size: 1.15rem; }
@@ -196,6 +197,19 @@ button.danger.solid { background: var(--danger); border-color: var(--danger); co
 .link-row code {
   flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--bg);
   border: 1px solid var(--border); border-radius: 6px; padding: 0.45rem 0.6rem; font-size: 0.85rem;
+}
+
+/* Admin event page: content + right-hand Print & export panel (desktop) */
+.event-layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 1.5rem; align-items: start; }
+.event-side { position: sticky; top: 1.25rem; }
+.exports-title { margin: 0; font-size: 1.05rem; }
+.export-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.export-actions > .button, .export-actions > button { justify-content: flex-start; width: 100%; }
+.exports-toggle { display: none; }
+@media (max-width: 1023px) {
+  .event-layout { grid-template-columns: minmax(0, 1fr); }
+  .event-side { display: none; }
+  .exports-toggle { display: inline-flex; }
 }
 
 /* Event page sections (shared by admin and team) */
