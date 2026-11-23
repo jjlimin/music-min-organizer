@@ -13,12 +13,13 @@ from ..lyrics import chunk_lyrics
 SLIDE_WIDTH = Inches(13.333)  # 16:9
 SLIDE_HEIGHT = Inches(7.5)
 MARGIN = Inches(0.5)
+# Black bold text on a white background.
 WHITE = RGBColor(0xFF, 0xFF, 0xFF)
-GREY = RGBColor(0xB8, 0xB8, 0xB8)
+GREY = RGBColor(0x55, 0x55, 0x55)
 BLACK = RGBColor(0, 0, 0)
 
-MIN_FONT_PT = 28
-MAX_FONT_PT = 54
+MIN_FONT_PT = 34
+MAX_FONT_PT = 66
 
 
 @dataclass
@@ -29,15 +30,15 @@ class SlideSong:
 
 
 def font_size_for(chunk: str) -> int:
-    """Largest size (28-54pt) that should fit the chunk's line count and longest line.
+    """Largest size (34-66pt) that should fit the chunk's line count and longest line.
 
-    Usable area is about 12.3in x 6.5in (886pt x 468pt). Average character width is
-    roughly half the font size; line height is about 1.25x the font size.
+    Usable area is about 12.3in x 6.5in (886pt x 468pt). Average bold character width is
+    a little over half the font size; line height is about 1.25x the font size.
     Long lines still wrap, so the minimum keeps text readable from the back.
     """
     lines = chunk.split("\n")
     by_height = 468 / (len(lines) * 1.25)
-    by_width = 886 / (max(len(line) for line in lines) * 0.52)
+    by_width = 886 / (max(len(line) for line in lines) * 0.56)
     return int(max(MIN_FONT_PT, min(MAX_FONT_PT, by_height, by_width)))
 
 
@@ -45,7 +46,7 @@ def _blank_slide(prs):
     slide = prs.slides.add_slide(prs.slide_layouts[6])  # layout 6 = blank
     fill = slide.background.fill
     fill.solid()
-    fill.fore_color.rgb = BLACK
+    fill.fore_color.rgb = WHITE
     box = slide.shapes.add_textbox(MARGIN, MARGIN, SLIDE_WIDTH - 2 * MARGIN, SLIDE_HEIGHT - 2 * MARGIN)
     frame = box.text_frame
     frame.word_wrap = True
@@ -73,15 +74,15 @@ def build_pptx(songs: list[SlideSong]) -> bytes:
         frame = _blank_slide(prs)
         first = True
         if song.label:
-            _add_line(frame, song.label.upper(), 28, GREY, first=True)
+            _add_line(frame, song.label.upper(), 32, GREY, bold=True, first=True)
             first = False
-        _add_line(frame, song.title, MAX_FONT_PT, WHITE, bold=True, first=first)
+        _add_line(frame, song.title, MAX_FONT_PT, BLACK, bold=True, first=first)
 
         for chunk in chunk_lyrics(song.lyrics):
             frame = _blank_slide(prs)
             size = font_size_for(chunk)
             for i, line in enumerate(chunk.split("\n")):
-                _add_line(frame, line, size, WHITE, first=(i == 0))
+                _add_line(frame, line, size, BLACK, bold=True, first=(i == 0))
 
     out = BytesIO()
     prs.save(out)

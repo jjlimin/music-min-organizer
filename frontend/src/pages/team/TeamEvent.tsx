@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api } from '../../api.ts'
 import EventView from '../../components/EventView.tsx'
 import type { EventDetail } from '../../types.ts'
@@ -21,7 +21,6 @@ export default function TeamEvent() {
 
   return (
     <main className="team-page">
-      <Link to={`/t/${token}`} className="small">← All events</Link>
       <EventView
         event={e}
         itemHref={(item) => `/t/${token}/events/${e.id}/items/${item.id}`}

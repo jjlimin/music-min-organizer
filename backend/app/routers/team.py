@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..models import Event, Setting, Song
 from ..schemas import EventOut, EventSummary, event_out, event_summaries
-from .songs import chord_file_response
+from .songs import SongOut, chord_file_response, get_song, list_songs
 
 TOKEN_KEY = "team_token"
 
@@ -95,6 +95,17 @@ def team_event(event_id: int, session: Session = Depends(get_session)):
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
     return event_out(session, event)
+
+
+@team_router.get("/songs", response_model=list[SongOut])
+def team_songs(session: Session = Depends(get_session)):
+    """The song library, read-only (members can browse lyrics and chords outside an event)."""
+    return list_songs(None, session)
+
+
+@team_router.get("/songs/{song_id}", response_model=SongOut)
+def team_song(song_id: int, session: Session = Depends(get_session)):
+    return get_song(song_id, session)
 
 
 @team_router.get("/songs/{song_id}/chord-file")

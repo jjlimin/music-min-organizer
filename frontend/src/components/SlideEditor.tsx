@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { fromSlides, joinSlides, splitSlide, toSlides } from '../lyrics.ts'
+import { fromSlides, joinSlides, slideFontCqw, splitSlide, toSlides } from '../lyrics.ts'
 
 type Props = {
   lyrics: string
@@ -20,7 +20,7 @@ export default function SlideEditor({ lyrics, onChange, emptyText = 'No lyrics y
       {slides.map((slide, i) => (
         <Fragment key={i}>
           <div className="slide" data-testid="slide">
-            <div className="slide-text">
+            <div className="slide-text" style={{ fontSize: `${slideFontCqw(slide)}cqw` }}>
               {slide.map((line, j) => (
                 <Fragment key={j}>
                   {onChange && j > 0 && (

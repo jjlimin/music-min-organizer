@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../api.ts'
 import ChordSheetView from '../components/ChordSheetView.tsx'
 import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import SlideEditor from '../components/SlideEditor.tsx'
-import type { Song, SongInput } from '../types.ts'
+import { orNull, saveLineup, toInputs } from '../lineup.ts'
+import type { EventDetail, Song, SongInput, Suggestions } from '../types.ts'
 
 const EMPTY: SongInput = { title: '', author: '', lyrics: '', youtube_url: '' }
 
@@ -31,6 +32,31 @@ export default function SongEditPage() {
     enabled: !isNew,
   })
 
+  // Opened from an event's lineup (?event=&item=): the row's label is edited here too,
+  // and saving goes back to that event.
+  const [params] = useSearchParams()
+  const eventId = isNew ? null : params.get('event')
+  const itemId = Number(params.get('item'))
+  const event = useQuery({
+    queryKey: ['event', eventId],
+    queryFn: () => api<EventDetail>(`/api/admin/events/${eventId}`),
+    enabled: eventId !== null,
+  })
+  const item = event.data?.lineup.find((i) => i.id === itemId && String(i.song.id) === id)
+  const suggestions = useQuery({
+    queryKey: ['suggestions'],
+    queryFn: () => api<Suggestions>('/api/admin/suggestions'),
+    enabled: item !== undefined,
+  })
+  const [label, setLabel] = useState('')
+  const loadedItem = useRef<number | null>(null)
+  useEffect(() => {
+    if (item && loadedItem.current !== item.id) {
+      loadedItem.current = item.id
+      setLabel(item.label ?? '')
+    }
+  }, [item])
+
   const [form, setForm] = useState<SongInput>(EMPTY)
   const [saved, setSaved] = useState<SongInput>(EMPTY)
   const [error, setError] = useState('')
@@ -48,7 +74,8 @@ export default function SongEditPage() {
     }
   }, [song.data])
 
-  const dirty = JSON.stringify(form) !== JSON.stringify(saved)
+  const labelChanged = item !== undefined && orNull(label) !== item.label
+  const dirty = JSON.stringify(form) !== JSON.stringify(saved) || labelChanged
   const set = (key: keyof SongInput) => (value: string) => setForm((f) => ({ ...f, [key]: value }))
 
   function afterChange(updated: Song) {
@@ -70,6 +97,20 @@ export default function SongEditPage() {
       afterChange(result)
       setForm(toForm(result))
       setSaved(toForm(result))
+      if (eventId) {
+        if (labelChanged) {
+          // Re-read the lineup so a change made elsewhere meanwhile isn't overwritten.
+          const latest = await api<EventDetail>(`/api/admin/events/${eventId}`)
+          const items = toInputs(latest.lineup).map((input, i) =>
+            latest.lineup[i].id === itemId ? { ...input, label: orNull(label) } : input,
+          )
+          await saveLineup(queryClient, latest.id, items)
+        } else {
+          queryClient.invalidateQueries({ queryKey: ['event', eventId] })
+        }
+        navigate(`/admin/events/${eventId}`)
+        return
+      }
       setMessage('Saved')
       if (isNew) navigate(`/admin/songs/${result.id}`, { replace: true })
     } catch (err) {
@@ -103,8 +144,11 @@ export default function SongEditPage() {
 
   async function remove() {
     await api(`/api/admin/songs/${id}`, { method: 'DELETE' })
+    // The song also left every lineup it was in.
     queryClient.invalidateQueries({ queryKey: ['songs'] })
-    navigate('/admin/songs')
+    queryClient.invalidateQueries({ queryKey: ['event'] })
+    queryClient.invalidateQueries({ queryKey: ['events'] })
+    navigate(eventId ? `/admin/events/${eventId}` : '/admin/songs')
   }
 
   if (!isNew && song.isPending) return <p className="muted">Loading…</p>
@@ -115,10 +159,7 @@ export default function SongEditPage() {
   return (
     <form onSubmit={save} className="stack">
       <div className="row spread">
-        <div className="row">
-          <Link to="/admin/songs">← Songs</Link>
-          <h1 style={{ margin: 0 }}>{isNew ? 'New song' : saved.title}</h1>
-        </div>
+        <h1 style={{ margin: 0 }}>{isNew ? 'New song' : saved.title}</h1>
         <div className="row">
           {message && !dirty && <span className="ok small">{message}</span>}
           {dirty && <span className="muted small">Unsaved changes</span>}
@@ -130,6 +171,20 @@ export default function SongEditPage() {
       {error && <p className="error notice">{error}</p>}
 
       <div className="grid2">
+        {item && event.data && (
+          <label>
+            Label in {event.data.name}
+            <input
+              list="song-label-suggestions"
+              placeholder="e.g. Entrance"
+              value={label}
+              onChange={(e) => setLabel(e.target.value)}
+            />
+            <datalist id="song-label-suggestions">
+              {(suggestions.data?.labels ?? []).map((l) => <option key={l} value={l} />)}
+            </datalist>
+          </label>
+        )}
         <label>
           Title
           <input value={form.title} onChange={(e) => set('title')(e.target.value)} required />
@@ -214,7 +269,12 @@ export default function SongEditPage() {
       {confirming === 'song' && (
         <ConfirmDialog title={`Delete "${saved.title}"?`} confirmLabel="Delete song" danger
           onConfirm={remove} onCancel={() => setConfirming(null)}>
-          <p>The song is removed from the library. This can't be undone.</p>
+          <p>
+            The song is removed from the library
+            {(song.data?.usage_count ?? 0) > 0 &&
+              ` and from the lineup of ${song.data!.usage_count} event${song.data!.usage_count === 1 ? '' : 's'}`}
+            . This can't be undone.
+          </p>
         </ConfirmDialog>
       )}
     </form>

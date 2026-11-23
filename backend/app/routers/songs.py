@@ -132,23 +132,29 @@ def update_song(song_id: int, body: SongIn, session: Session = Depends(get_sessi
 
 @router.delete("/{song_id}", status_code=204)
 def delete_song(song_id: int, request: Request, session: Session = Depends(get_session)):
+    """Delete the song everywhere: from the library and from every event lineup it is in."""
     song = get_song_or_404(session, song_id)
     events = session.exec(
         select(Event)
         .join(LineupItem, col(LineupItem.event_id) == Event.id)
         .where(LineupItem.song_id == song_id)
         .distinct()
-        .order_by(Event.date)
     ).all()
-    if events:
-        names = ", ".join(f"{e.name} ({e.date.isoformat()})" for e in events)
-        raise HTTPException(
-            status_code=409,
-            detail={
-                "message": f"This song is used in: {names}. Remove it from those events first.",
-                "events": [{"id": e.id, "name": e.name, "date": e.date.isoformat()} for e in events],
-            },
-        )
+    for event in events:
+        items = session.exec(
+            select(LineupItem).where(LineupItem.event_id == event.id).order_by(LineupItem.position)
+        ).all()
+        kept = [i for i in items if i.song_id != song_id]
+        for item in items:
+            if item.song_id == song_id:
+                session.delete(item)
+        session.flush()
+        # Close the gap so the remaining songs are numbered 1..n again.
+        for position, item in enumerate(kept, start=1):
+            item.position = position
+            session.add(item)
+        event.updated_at = utcnow()
+        session.add(event)
     chord_path = song.chord_file_path
     session.delete(song)
     session.commit()

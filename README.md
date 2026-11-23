@@ -2,10 +2,10 @@
 
 A local web app for a worship team or music ministry. The admin builds the lineup for each event (mass, conference, worship night) from a reusable song library. The team then opens one share link on their phones to see lyrics, chord sheets and YouTube references.
 
-- **Song library:** typed lyrics, one chord sheet (PDF, PNG or JPG), and a default YouTube link per song.
+- **Song library:** typed lyrics, one chord sheet (PDF, PNG or JPG), and a default YouTube link per song. Deleting a song also removes it from every event lineup it was in.
 - **Events:** create one with just its details, then add songs on its page. Search the library or type a new title to add it on the spot; lyrics and chords can come later. Drag songs to reorder them. Each lineup item can have a label (Entrance, Offertory, Morning Worship…), a per-event YouTube version and a note. Events also have a playlist link, notes, and Draft/Final status.
 - **Duplicate:** copy last week's event to start the next one (from the Events list).
-- **Team link:** one read-only link with no accounts. Laid out for phones, with Lyrics/Chords tabs and Next/Previous buttons.
+- **Team link:** one read-only link with no accounts. Laid out for phones, with Lyrics/Chords tabs and Next/Previous buttons. Members get the same sidebar as the admin (Events, Songs, Settings) without anything that changes data.
 - **Exports:** PowerPoint lyric slides, a condensed lyrics packet to print (as few pages as possible), and one merged PDF of all chord sheets.
 
 Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md) · iteration 1 (after user testing): [brainstorm](plans/iteration1/brainstorm_ux-redesign.md) · [spec](plans/iteration1/feature_spec_ux-redesign.md)

@@ -116,24 +116,24 @@ def test_remove_chord_file(admin, settings):
     assert admin.get(f"/api/admin/songs/{song['id']}/chord-file").status_code == 404
 
 
-def test_delete_guard_lists_events(admin, app, settings):
+def test_delete_removes_song_from_lineups(admin, app, settings):
+    first = make_song(admin, title="First")
     used = make_song(admin, title="Used")
-    unused = make_song(admin, title="Unused")
-    upload(admin, unused["id"], pdf_bytes())
+    last = make_song(admin, title="Last")
+    upload(admin, used["id"], pdf_bytes())
     with Session(app.state.engine) as s:
         event = Event(name="Sunday Mass", date=dt.date(2026, 11, 23))
         s.add(event)
         s.commit()
-        s.add(LineupItem(event_id=event.id, song_id=used["id"], position=1))
+        for position, song in enumerate([first, used, last], start=1):
+            s.add(LineupItem(event_id=event.id, song_id=song["id"], position=position))
         s.commit()
+        event_id = event.id
 
     assert admin.get(f"/api/admin/songs/{used['id']}").json()["usage_count"] == 1
 
-    r = admin.delete(f"/api/admin/songs/{used['id']}")
-    assert r.status_code == 409
-    detail = r.json()["detail"]
-    assert "Sunday Mass" in detail["message"]
-    assert detail["events"][0]["name"] == "Sunday Mass"
-
-    assert admin.delete(f"/api/admin/songs/{unused['id']}").status_code == 204
+    assert admin.delete(f"/api/admin/songs/{used['id']}").status_code == 204
+    assert admin.get(f"/api/admin/songs/{used['id']}").status_code == 404
+    lineup = admin.get(f"/api/admin/events/{event_id}").json()["lineup"]
+    assert [(i["position"], i["song"]["title"]) for i in lineup] == [(1, "First"), (2, "Last")]
     assert list(settings.uploads_dir.iterdir()) == []

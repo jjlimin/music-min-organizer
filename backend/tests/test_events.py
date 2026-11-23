@@ -104,10 +104,8 @@ def test_delete_event_keeps_songs(admin):
     a = make_song(admin)
     event = make_event(admin)
     put_lineup(admin, event["id"], [{"song_id": a["id"]}])
-    assert admin.delete(f"/api/admin/songs/{a['id']}").status_code == 409
     admin.delete(f"/api/admin/events/{event['id']}")
     assert admin.get(f"/api/admin/songs/{a['id']}").status_code == 200
-    # Now unused, so it can be deleted.
     assert admin.delete(f"/api/admin/songs/{a['id']}").status_code == 204
 
 

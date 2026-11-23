@@ -1,5 +1,5 @@
 import { Fragment } from 'react'
-import { toSlides } from '../lyrics.ts'
+import { slideFontCqw, toSlides } from '../lyrics.ts'
 import type { LineupItem } from '../types.ts'
 
 /** The whole event's slides, in the same order as the PowerPoint export. */
@@ -18,7 +18,7 @@ export default function SlideDeckPreview({ lineup }: { lineup: LineupItem[] }) {
           </div>
           {toSlides(item.song.lyrics).map((lines, i) => (
             <div className="slide" data-testid="deck-slide" key={i}>
-              <div className="slide-text">
+              <div className="slide-text" style={{ fontSize: `${slideFontCqw(lines)}cqw` }}>
                 {lines.map((line, j) => <div className="slide-line" key={j}>{line}</div>)}
               </div>
               <span className="slide-num">{++n}</span>
