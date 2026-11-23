@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { Plus } from 'lucide-react'
 import { api } from '../api.ts'
@@ -7,6 +7,7 @@ import EventDetailsModal from '../components/EventDetailsModal.tsx'
 import EventExports from '../components/EventExports.tsx'
 import EventView, { EditButton } from '../components/EventView.tsx'
 import { AddSongModal, LineupItemModal } from '../components/LineupModals.tsx'
+import { saveLineup, toInputs } from '../lineup.ts'
 import type { EventDetail } from '../types.ts'
 
 /** Admin event page: the same read-only view members see, plus an Edit button per section. */
@@ -19,6 +20,25 @@ export default function EventPage() {
   const [editingDetails, setEditingDetails] = useState(false)
   const [adding, setAdding] = useState(false)
   const [editingItem, setEditingItem] = useState<number | null>(null)
+  const [reorderError, setReorderError] = useState('')
+  const queryClient = useQueryClient()
+
+  /** Show the new order at once, save it, and snap back to the saved order if that fails. */
+  async function reorder(from: number, to: number) {
+    const current = queryClient.getQueryData<EventDetail>(['event', id])
+    if (!current) return
+    const lineup = [...current.lineup]
+    const [moved] = lineup.splice(from, 1)
+    lineup.splice(to, 0, moved)
+    setReorderError('')
+    queryClient.setQueryData<EventDetail>(['event', id], { ...current, lineup })
+    try {
+      await saveLineup(queryClient, current.id, toInputs(lineup))
+    } catch (err) {
+      setReorderError(`The new order wasn't saved: ${err instanceof Error ? err.message : 'unknown error'}`)
+      await queryClient.invalidateQueries({ queryKey: ['event', id] })
+    }
+  }
 
   if (event.isPending) return <p className="muted">Loading…</p>
   if (event.isError) return <p className="error">{event.error.message}</p>
@@ -38,6 +58,8 @@ export default function EventPage() {
               <Plus size={18} aria-hidden="true" /> Add song
             </button>
           }
+          onReorder={reorder}
+          lineupMessage={reorderError && <p className="error notice" role="alert">{reorderError}</p>}
           itemAction={(i) => (
             <EditButton iconOnly label={`Edit song ${i + 1}`} onClick={() => setEditingItem(i)} />
           )}

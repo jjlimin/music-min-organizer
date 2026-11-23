@@ -209,6 +209,14 @@ button.danger.solid { background: var(--danger); border-color: var(--danger); co
 .edit-btn.icon-only { padding: 0.45rem; }
 .list > li.with-action { display: flex; align-items: center; gap: 0.25rem; padding-right: 0.6rem; }
 .list > li.with-action > a { flex: 1; min-width: 0; }
+.list > li.sortable { position: relative; padding-left: 0.25rem; background: var(--surface); }
+.list > li.sortable.dragging { z-index: 5; box-shadow: 0 8px 24px rgb(36 31 46 / 0.18); border-color: var(--primary); }
+.drag-handle {
+  border: none; background: none; padding: 0.5rem 0.2rem; color: var(--muted); cursor: grab;
+  touch-action: none; /* lets a finger drag the handle instead of scrolling the page */
+}
+.drag-handle:hover { color: var(--accent); background: var(--accent-soft); }
+.dragging .drag-handle { cursor: grabbing; }
 .lineup-pos { font-weight: 800; font-size: 1.1rem; color: var(--accent); text-align: center; }
 
 /* Add-song picker and lineup item modals */

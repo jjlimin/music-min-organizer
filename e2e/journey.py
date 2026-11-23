@@ -16,7 +16,7 @@ folder and use the password below (E2E_PASSWORD, default "e2e-password"):
 Steps (from plans/project_spec.md, section 6.2):
  1. Log in; create 11 songs with lyrics, chord sheets (PDF / PNG / JPG) and YouTube links.
  2. Create "Sunday Mass" from the "+ New event" popup; add 10 labeled songs (one YouTube
-    override) with the add-song popup.
+    override) with the add-song popup; drag one song up.
  3. Duplicate it for the next week from the home screen; swap one song in its edit popup.
  4. Open the team link at phone size with no login; walk the lineup with Next.
  5. Download the PowerPoint and chord packet; print the lyrics packet to PDF.
@@ -141,6 +141,16 @@ def main() -> int:
     return result
 
 
+def drag_row(page, handle, target) -> None:
+    """Drag a lineup row by its handle onto another row with the real mouse."""
+    a, b = handle.bounding_box(), target.bounding_box()
+    page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(a["x"] + a["width"] / 2, a["y"] + a["height"] / 2 - 10, steps=3)
+    page.mouse.move(b["x"] + 20, b["y"] + 5, steps=15)
+    page.mouse.up()
+
+
 def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> int:
     today = dt.date.today()
     next_sunday = today + dt.timedelta(days=(6 - today.weekday()) or 7)
@@ -187,12 +197,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         mass_id = int(page.url.rsplit("/", 1)[1])
         expect(page.get_by_role("heading", name="Sunday Mass")).to_be_visible()
         expect(page.get_by_text("No songs yet.")).to_be_visible()
-        # Holy (6) placed before Offertory (5). TEMPORARY (until #26 adds drag and drop): songs are
-        # added in the final order instead of being reordered.
-        order_idx = (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)
-        order = [songs[i] for i in order_idx]
-        lineup = []
-        for i in order_idx:
+        for i in range(10):
             page.get_by_role("button", name="Add song").click()
             dialog = page.locator("dialog[open]")
             page.keyboard.type(songs[i]["title"])  # search box is focused; exact match is the first option
@@ -202,9 +207,14 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
                 dialog.get_by_label("YouTube link").fill("https://youtu.be/gloria-live")
             dialog.get_by_role("button", name="Add to lineup").click()
             expect(dialog).to_have_count(0)
-            lineup.append({"song_id": songs[i]["id"], "label": LABELS[i], "note": None,
-                           "youtube_url_override": "https://youtu.be/gloria-live" if i == 1 else None})
-        expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
+        rows = page.get_by_test_id("lineup-row")
+        expect(rows).to_have_count(10)
+        # Reorder by dragging: Holy (6) above Offertory (5).
+        drag_row(page, rows.nth(5).locator(".drag-handle"), rows.nth(4))
+        expect(rows.nth(4)).to_contain_text(songs[5]["title"])
+        page.reload()
+        expect(rows.nth(4)).to_contain_text(songs[5]["title"])
+        order = [songs[i] for i in (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)]
 
         print("3. Duplicate for next week (from the home screen) and swap one song")
         page.goto(base + "/admin")

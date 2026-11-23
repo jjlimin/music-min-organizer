@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Pencil } from 'lucide-react'
 import { formatDate } from '../format.ts'
+import SortableLineup from './SortableLineup.tsx'
 import type { EventDetail, LineupItem } from '../types.ts'
 
 type Props = {
@@ -14,11 +15,32 @@ type Props = {
   lineupAction?: ReactNode
   /** Admin only: a control at the end of each lineup row (e.g. its Edit button). */
   itemAction?: (index: number) => ReactNode
+  /** Admin only: makes rows draggable; called with the old and new position after a drop. */
+  onReorder?: (from: number, to: number) => void
+  /** Admin only: shown under the lineup heading (e.g. a failed save). */
+  lineupMessage?: ReactNode
   listTestId?: string
 }
 
 /** Read-only event page content, shared by the team view and the admin event page. */
-export default function EventView({ event: e, itemHref, detailsAction, lineupAction, itemAction, listTestId }: Props) {
+export default function EventView({
+  event: e, itemHref, detailsAction, lineupAction, itemAction, onReorder, lineupMessage, listTestId,
+}: Props) {
+  const row = (item: LineupItem, i: number) => (
+    <>
+      <Link to={itemHref(item)}>
+        <span className="lineup-pos">{i + 1}</span>
+        <div>
+          {item.label && <div className="item-label">{item.label}</div>}
+          <strong>{item.song.title}</strong>
+          {item.song.author && <span className="muted small"> · {item.song.author}</span>}
+          {item.note && <div className="small muted">Note: {item.note}</div>}
+        </div>
+      </Link>
+      {itemAction?.(i)}
+    </>
+  )
+
   return (
     <>
       <section className="event-details">
@@ -47,23 +69,23 @@ export default function EventView({ event: e, itemHref, detailsAction, lineupAct
           <h2>Lineup</h2>
           {lineupAction}
         </div>
+        {lineupMessage}
         {e.lineup.length === 0 && <p className="muted">No songs yet.</p>}
-        <ol className="list team-lineup" data-testid={listTestId}>
-          {e.lineup.map((item, i) => (
-            <li key={item.id} className={itemAction ? 'with-action' : undefined}>
-              <Link to={itemHref(item)}>
-                <span className="lineup-pos">{i + 1}</span>
-                <div>
-                  {item.label && <div className="item-label">{item.label}</div>}
-                  <strong>{item.song.title}</strong>
-                  {item.song.author && <span className="muted small"> · {item.song.author}</span>}
-                  {item.note && <div className="small muted">Note: {item.note}</div>}
-                </div>
-              </Link>
-              {itemAction?.(i)}
-            </li>
-          ))}
-        </ol>
+        {onReorder ? (
+          <SortableLineup
+            items={e.lineup}
+            onReorder={onReorder}
+            renderItem={row}
+            className="list team-lineup"
+            testId={listTestId}
+          />
+        ) : (
+          <ol className="list team-lineup" data-testid={listTestId}>
+            {e.lineup.map((item, i) => (
+              <li key={item.id} className={itemAction ? 'with-action' : undefined}>{row(item, i)}</li>
+            ))}
+          </ol>
+        )}
       </section>
     </>
   )
