@@ -235,7 +235,7 @@ button.danger.solid { background: var(--danger); border-color: var(--danger); co
 
 /* Add-song picker and lineup item modals */
 .song-picker { display: flex; flex-direction: column; gap: 0.6rem; }
-.song-picker input[type=search] { font-size: 1.05rem; padding: 0.7rem 0.85rem; }
+.song-picker input[role=combobox] { font-size: 1.05rem; padding: 0.7rem 0.85rem; }
 .picker-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow-y: auto; }
 .picker-option { display: flex; align-items: center; gap: 0.4rem; padding: 0.6rem 0.75rem; border-radius: 8px; cursor: pointer; }
 .picker-option.active { background: var(--accent-soft); }

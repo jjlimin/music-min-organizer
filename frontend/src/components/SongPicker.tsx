@@ -47,7 +47,8 @@ export default function SongPicker({ songs, loading, onPick }: Props) {
   return (
     <div className="song-picker">
       <input
-        type="search"
+        type="text" // not "search": in Chrome, Esc there only clears the text instead of closing the popup
+        enterKeyHint="search"
         role="combobox"
         aria-label="Search songs"
         aria-expanded={options.length > 0}
