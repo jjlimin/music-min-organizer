@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
-import { Plus } from 'lucide-react'
+import { Plus, Printer } from 'lucide-react'
 import { api } from '../api.ts'
 import EventDetailsModal from '../components/EventDetailsModal.tsx'
 import EventExports from '../components/EventExports.tsx'
 import EventView, { EditButton } from '../components/EventView.tsx'
 import { AddSongModal, LineupItemModal } from '../components/LineupModals.tsx'
+import Modal from '../components/Modal.tsx'
 import { saveLineup, toInputs } from '../lineup.ts'
 import type { EventDetail } from '../types.ts'
 
@@ -21,6 +22,7 @@ export default function EventPage() {
   const [adding, setAdding] = useState(false)
   const [editingItem, setEditingItem] = useState<number | null>(null)
   const [reorderError, setReorderError] = useState('')
+  const [showExports, setShowExports] = useState(false)
   const queryClient = useQueryClient()
 
   /** Show the new order at once, save it, and snap back to the saved order if that fails. */
@@ -45,9 +47,15 @@ export default function EventPage() {
   const e = event.data
 
   return (
-    <div className="stack">
-      <div>
-        <Link to="/admin" className="small">← Events</Link>
+    <div className="event-layout">
+      <div className="event-main">
+        <div className="row spread">
+          <Link to="/admin" className="small">← Events</Link>
+          {/* Phones and narrow windows: exports sit behind this button instead of the side panel. */}
+          <button type="button" className="exports-toggle" onClick={() => setShowExports(true)}>
+            <Printer size={18} aria-hidden="true" /> Print &amp; export
+          </button>
+        </div>
         <EventView
           event={e}
           itemHref={(item) => `/admin/songs/${item.song.id}`}
@@ -65,7 +73,19 @@ export default function EventPage() {
           )}
         />
       </div>
-      <EventExports event={e} dirty={false} />
+      {/* Desktop: a panel that stays in view on the right while the lineup scrolls. */}
+      <aside className="event-side card" aria-label="Print and export">
+        <EventExports event={e} />
+      </aside>
+      {showExports && (
+        <Modal
+          title="Print & export"
+          onClose={() => setShowExports(false)}
+          footer={<button type="button" onClick={() => setShowExports(false)}>Close</button>}
+        >
+          <EventExports event={e} showHeading={false} />
+        </Modal>
+      )}
       {editingDetails && (
         // key: a fresh form each time it opens, filled from the latest saved event
         <EventDetailsModal key={e.updated_at} event={e} onClose={() => setEditingDetails(false)} />

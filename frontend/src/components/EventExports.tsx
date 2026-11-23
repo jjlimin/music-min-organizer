@@ -1,21 +1,25 @@
 import { useState } from 'react'
 import { api } from '../api.ts'
 import type { EventDetail } from '../types.ts'
+import { Eye, FileDown, Presentation, Printer } from 'lucide-react'
+import Modal from './Modal.tsx'
 import SlideDeckPreview from './SlideDeckPreview.tsx'
 
-type Props = { event: EventDetail; dirty: boolean }
+type Props = {
+  event: EventDetail
+  /** Inside the mobile "Print & export" modal the modal supplies the heading. */
+  showHeading?: boolean
+}
 
 type ChordEntry = { position: number; label: string | null; title: string }
 type ChordCheck = { included: ChordEntry[]; missing: ChordEntry[] }
 
-/** Export buttons and slide preview for a saved event (admin only). */
-export default function EventExports({ event, dirty }: Props) {
+/** Export buttons and slide preview for an event (admin only). */
+export default function EventExports({ event, showHeading = true }: Props) {
   const [showSlides, setShowSlides] = useState(false)
   const [chordCheck, setChordCheck] = useState<ChordCheck | null>(null)
   const [chordError, setChordError] = useState('')
   const empty = event.lineup.length === 0
-  const blocked = dirty || empty
-  const reason = empty ? 'Add songs to the lineup first.' : 'Save your changes first.'
   const base = `/api/admin/events/${event.id}/export`
   const chordsUrl = `${base}/chords.pdf`
 
@@ -47,29 +51,29 @@ export default function EventExports({ event, dirty }: Props) {
   }
 
   return (
-    <section className="card stack" data-testid="exports">
-      <h2 style={{ margin: 0 }}>Print &amp; export</h2>
-      {blocked && <p className="muted small" style={{ margin: 0 }}>{reason}</p>}
-      <div className="row">
-        {blocked ? (
-          <button type="button" disabled>Download PowerPoint</button>
+    <div className="exports stack" data-testid="exports">
+      {showHeading && <h2 className="exports-title">Print &amp; export</h2>}
+      {empty && <p className="muted small" style={{ margin: 0 }}>Add songs to the lineup first.</p>}
+      <div className="export-actions">
+        {empty ? (
+          <button type="button" disabled><Presentation size={18} aria-hidden="true" /> Download PowerPoint</button>
         ) : (
           <a className="button" href={`${base}/slides.pptx`} download data-testid="download-pptx">
-            Download PowerPoint
+            <Presentation size={18} aria-hidden="true" /> Download PowerPoint
           </a>
         )}
-        {blocked ? (
-          <button type="button" disabled>Print lyrics</button>
+        {empty ? (
+          <button type="button" disabled><Printer size={18} aria-hidden="true" /> Print lyrics</button>
         ) : (
           <a className="button" href={`/admin/events/${event.id}/print`} target="_blank" rel="noreferrer" data-testid="print-lyrics">
-            Print lyrics
+            <Printer size={18} aria-hidden="true" /> Print lyrics
           </a>
         )}
-        <button type="button" disabled={blocked} onClick={startChordPacket} data-testid="chord-packet">
-          Download chord packet
+        <button type="button" disabled={empty} onClick={startChordPacket} data-testid="chord-packet">
+          <FileDown size={18} aria-hidden="true" /> Download chord packet
         </button>
-        <button type="button" className="link" onClick={() => setShowSlides((s) => !s)} disabled={empty}>
-          {showSlides ? 'Hide slide preview' : 'Preview slides'}
+        <button type="button" disabled={empty} onClick={() => setShowSlides(true)}>
+          <Eye size={18} aria-hidden="true" /> Preview slides
         </button>
       </div>
 
@@ -92,11 +96,15 @@ export default function EventExports({ event, dirty }: Props) {
       )}
 
       {showSlides && !empty && (
-        <>
-          {dirty && <p className="muted small">Preview shows the last saved lineup.</p>}
+        <Modal
+          title="Slide preview"
+          size="large"
+          onClose={() => setShowSlides(false)}
+          footer={<button type="button" className="primary" onClick={() => setShowSlides(false)}>Close</button>}
+        >
           <SlideDeckPreview lineup={event.lineup} />
-        </>
+        </Modal>
       )}
-    </section>
+    </div>
   )
 }
