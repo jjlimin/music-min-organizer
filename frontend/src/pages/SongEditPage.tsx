@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
 import ChordSheetView from '../components/ChordSheetView.tsx'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import SlideEditor from '../components/SlideEditor.tsx'
 import type { Song, SongInput } from '../types.ts'
 
@@ -35,6 +36,7 @@ export default function SongEditPage() {
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [confirming, setConfirming] = useState<'chords' | 'song' | null>(null)
 
   // Fill the form once per song; later updates (e.g. chord upload) must not wipe unsaved edits.
   const loadedId = useRef<number | null>(null)
@@ -93,24 +95,16 @@ export default function SongEditPage() {
     }
   }
 
+  // Errors are shown inside the confirm dialog, which stays open.
   async function removeChords() {
-    if (!confirm('Remove this chord sheet?')) return
-    try {
-      afterChange(await api<Song>(`/api/admin/songs/${id}/chord-file`, { method: 'DELETE' }))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Remove failed')
-    }
+    afterChange(await api<Song>(`/api/admin/songs/${id}/chord-file`, { method: 'DELETE' }))
+    setConfirming(null)
   }
 
   async function remove() {
-    if (!confirm(`Delete "${saved.title}" from the library?`)) return
-    try {
-      await api(`/api/admin/songs/${id}`, { method: 'DELETE' })
-      queryClient.invalidateQueries({ queryKey: ['songs'] })
-      navigate('/admin/songs')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed')
-    }
+    await api(`/api/admin/songs/${id}`, { method: 'DELETE' })
+    queryClient.invalidateQueries({ queryKey: ['songs'] })
+    navigate('/admin/songs')
   }
 
   if (!isNew && song.isPending) return <p className="muted">Loading…</p>
@@ -166,7 +160,7 @@ export default function SongEditPage() {
                 <ChordSheetView src={chordSrc} file={song.data.chord_file} />
                 <div className="row">
                   <button type="button" onClick={() => fileInput.current?.click()}>Replace…</button>
-                  <button type="button" className="danger" onClick={removeChords}>Remove</button>
+                  <button type="button" className="danger" onClick={() => setConfirming('chords')}>Remove</button>
                 </div>
               </>
             ) : (
@@ -208,8 +202,20 @@ export default function SongEditPage() {
 
       {!isNew && (
         <div className="row">
-          <button type="button" className="danger" onClick={remove}>Delete song</button>
+          <button type="button" className="danger" onClick={() => setConfirming('song')}>Delete song</button>
         </div>
+      )}
+      {confirming === 'chords' && (
+        <ConfirmDialog title="Remove this chord sheet?" confirmLabel="Remove" danger
+          onConfirm={removeChords} onCancel={() => setConfirming(null)}>
+          <p>You can upload a new one any time.</p>
+        </ConfirmDialog>
+      )}
+      {confirming === 'song' && (
+        <ConfirmDialog title={`Delete "${saved.title}"?`} confirmLabel="Delete song" danger
+          onConfirm={remove} onCancel={() => setConfirming(null)}>
+          <p>The song is removed from the library. This can't be undone.</p>
+        </ConfirmDialog>
       )}
     </form>
   )
