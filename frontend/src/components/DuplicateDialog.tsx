@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { createPortal } from 'react-dom'
+import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
 import { api } from '../api.ts'
+import Modal from './Modal.tsx'
 import type { EventDetail } from '../types.ts'
 
 type Props = {
@@ -19,22 +19,15 @@ function plusSevenDays(iso: string): string {
 }
 
 export default function DuplicateDialog({ event, onClose }: Props) {
-  const ref = useRef<HTMLDialogElement>(null)
   const [name, setName] = useState(event.name)
-  const [date, setDate] = useState(plusSevenDays(event.date))
+  const suggestedDate = plusSevenDays(event.date)
+  const [date, setDate] = useState(suggestedDate)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  useEffect(() => {
-    ref.current?.showModal()
-  }, [])
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    // React events bubble through portals; don't let this reach a surrounding page form.
-    e.stopPropagation()
+  async function submit() {
     setBusy(true)
     setError('')
     try {
@@ -53,31 +46,31 @@ export default function DuplicateDialog({ event, onClose }: Props) {
     }
   }
 
-  // Rendered into <body> so the dialog's form is never nested inside the page's form.
-  return createPortal(
-    <dialog ref={ref} className="dialog" onClose={onClose} aria-labelledby="dup-title">
-      <form onSubmit={submit} className="stack">
-        <h2 id="dup-title" style={{ margin: 0 }}>Duplicate event</h2>
-        <p className="muted small" style={{ margin: 0 }}>
-          Copies the details and the whole lineup. The copy starts as a draft.
-        </p>
-        <label>
-          Name
-          <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
-        </label>
-        <label>
-          Date
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-        </label>
-        {error && <p className="error">{error}</p>}
-        <div className="row" style={{ justifyContent: 'flex-end' }}>
+  return (
+    <Modal
+      title="Duplicate event"
+      onClose={onClose}
+      onSubmit={submit}
+      dirty={name !== event.name || date !== suggestedDate}
+      footer={
+        <>
           <button type="button" onClick={onClose}>Cancel</button>
           <button className="primary" disabled={busy || !name.trim() || !date}>
             {busy ? 'Duplicating…' : 'Duplicate'}
           </button>
-        </div>
-      </form>
-    </dialog>,
-    document.body,
+        </>
+      }
+    >
+      <p className="muted small">Copies the details and the whole lineup. The copy starts as a draft.</p>
+      <label>
+        Name
+        <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+      </label>
+      <label>
+        Date
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
+      </label>
+      {error && <p className="error">{error}</p>}
+    </Modal>
   )
 }

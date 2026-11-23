@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../api.ts'
+import ConfirmDialog from '../components/ConfirmDialog.tsx'
 import DuplicateDialog from '../components/DuplicateDialog.tsx'
 import EventExports from '../components/EventExports.tsx'
 import LineupEditor, { newKey, type DraftItem } from '../components/LineupEditor.tsx'
@@ -76,6 +77,7 @@ export default function EventEditPage() {
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [duplicating, setDuplicating] = useState(false)
+  const [confirmingDelete, setConfirmingDelete] = useState(false)
 
   // Moving to a different event (e.g. after Duplicate) must not carry over "Saved" or errors.
   // Going from "new" to the just-created id keeps the "Saved" message.
@@ -154,15 +156,11 @@ export default function EventEditPage() {
     }
   }
 
+  // Errors are shown inside the confirm dialog, which stays open.
   async function remove() {
-    if (!confirm(`Delete "${form.name}"? The songs stay in the library.`)) return
-    try {
-      await api(`/api/admin/events/${id}`, { method: 'DELETE' })
-      queryClient.invalidateQueries({ queryKey: ['events'] })
-      navigate('/admin')
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Delete failed')
-    }
+    await api(`/api/admin/events/${id}`, { method: 'DELETE' })
+    queryClient.invalidateQueries({ queryKey: ['events'] })
+    navigate('/admin')
   }
 
   if (!isNew && event.isPending) return <p className="muted">Loading…</p>
@@ -258,8 +256,14 @@ export default function EventEditPage() {
 
       {!isNew && (
         <div className="row">
-          <button type="button" className="danger" onClick={remove}>Delete event</button>
+          <button type="button" className="danger" onClick={() => setConfirmingDelete(true)}>Delete event</button>
         </div>
+      )}
+      {confirmingDelete && (
+        <ConfirmDialog title={`Delete "${event.data?.name ?? form.name}"?`} confirmLabel="Delete event" danger
+          onConfirm={remove} onCancel={() => setConfirmingDelete(false)}>
+          <p>The songs stay in the library.</p>
+        </ConfirmDialog>
       )}
       {duplicating && event.data && (
         <DuplicateDialog event={event.data} onClose={() => setDuplicating(false)} />

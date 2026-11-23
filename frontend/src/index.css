@@ -188,7 +188,17 @@ details.past summary h2 { margin: 0; }
   border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem;
   width: min(420px, calc(100vw - 32px)); background: var(--surface); color: var(--text);
 }
-.dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.dialog::backdrop { background: rgb(36 31 46 / 0.35); }
+
+/* Modal (components/Modal.tsx) */
+.modal { padding: 0; width: min(520px, calc(100vw - 32px)); max-height: calc(100vh - 48px); box-shadow: 0 12px 40px rgb(36 31 46 / 0.18); }
+.modal.small { width: min(400px, calc(100vw - 32px)); }
+.modal-content { display: flex; flex-direction: column; gap: 0.9rem; padding: 1.25rem; }
+.modal-title { margin: 0; font-size: 1.15rem; }
+.modal-body { display: flex; flex-direction: column; gap: 0.8rem; }
+.modal-body > p { margin: 0; }
+.modal-footer { display: flex; justify-content: flex-end; gap: 0.6rem; flex-wrap: wrap; }
+button.danger.solid { background: var(--danger); border-color: var(--danger); color: #fff; }
 
 /* Settings */
 .link-row { flex-wrap: nowrap; }
