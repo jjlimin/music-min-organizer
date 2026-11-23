@@ -13,13 +13,18 @@ folder and use the password below (E2E_PASSWORD, default "e2e-password"):
 
     backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir <folder>
 
-Steps (from plans/project_spec.md, section 6.2):
- 1. Log in; create 11 songs with lyrics, chord sheets (PDF / PNG / JPG) and YouTube links.
- 2. Create "Sunday Mass" from the "+ New event" popup; add 10 labeled songs (one YouTube
-    override) with the add-song popup; drag one song up.
- 3. Duplicate it for the next week from the home screen; swap one song in its edit popup.
+Steps (plans/project_spec.md 6.2, updated for plans/iteration1/feature_spec_ux-redesign.md):
+ 1. Log in; create 9 songs on the song page with lyrics, chord sheets (PDF / PNG / JPG) and
+    YouTube links.
+ 2. Create "Sunday Mass" from the "+ New event" popup and land on its page. Add 10 labeled
+    songs with the add-song popup: 8 from the library and 2 brand-new ones typed in (title
+    only). Drag one song up. Then open each new song from the lineup and add its lyrics,
+    chord sheet and YouTube link on the song page.
+ 3. Duplicate the event from the home screen; swap one song in its edit popup.
  4. Open the team link at phone size with no login; walk the lineup with Next.
- 5. Download the PowerPoint and chord packet; print the lyrics packet to PDF.
+ 5. Download the PowerPoint and chord packet from the side panel; print the lyrics packet.
+ 6. Take desktop and phone screenshots of the event page and the add-song popup.
+Any native browser popup (alert / confirm / prompt) fails the run.
 Then checks the database, uploads folder and every downloaded file.
 """
 
@@ -141,6 +146,38 @@ def main() -> int:
     return result
 
 
+# Songs 07 and 10 are typed into the add-song popup as new songs (title only) and filled in later.
+NEW_SONGS = {7, 10}
+
+
+NATIVE_DIALOGS: list[str] = []
+
+
+def no_native_dialogs(page) -> None:
+    """The app must only use its own popups. Any alert/confirm/prompt is dismissed (so the page
+    doesn't hang), recorded, and fails the journey in the final checks."""
+    def record(dialog) -> None:
+        NATIVE_DIALOGS.append(f"{dialog.type}: {dialog.message}")
+        print(f"   FAIL  native browser {dialog.type} appeared: {dialog.message!r}")
+        dialog.dismiss()
+    page.on("dialog", record)
+
+
+def fill_song_page(page, song: dict, files_dir: Path, n: int) -> None:
+    """On a song's page: author, YouTube link and lyrics, save, then upload its chord sheet."""
+    path, pages = make_chord_file(files_dir, n)
+    page.get_by_label("Author / artist").fill(f"Composer {n}")
+    page.get_by_label("YouTube link (default version)").fill(song["video"])
+    page.get_by_label("Lyrics").fill(song["lyrics"])
+    page.click("button:has-text('Save')")
+    page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit())
+    expect(page.get_by_text("Unsaved changes")).to_have_count(0)
+    page.get_by_test_id("chord-input").set_input_files(str(path))
+    expect(page.locator("text=Chord sheet uploaded")).to_be_visible()
+    song["id"] = int(page.url.rsplit("/", 1)[1])
+    song["pages"] = pages
+
+
 def drag_row(page, handle, target) -> None:
     """Drag a lineup row by its handle onto another row with the real mouse."""
     a, b = handle.bounding_box(), target.bounding_box()
@@ -160,6 +197,9 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         browser = p.chromium.launch()
         ctx = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
         page = ctx.new_page()
+        no_native_dialogs(page)
+        shots = downloads.parent / "screenshots"
+        shots.mkdir(exist_ok=True)
 
         print("1. Log in and build the song library")
         page.goto(base + "/admin")
@@ -168,20 +208,15 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         page.click("text=Log in")
         expect(page).to_have_url(base + "/admin")
         for n in range(1, 12):
-            title, lyrics = f"Song {n:02d}", lyrics_for(n)
-            path, pages = make_chord_file(files_dir, n)
+            song = {"id": None, "title": f"Song {n:02d}", "lyrics": lyrics_for(n), "pages": 0,
+                    "video": f"https://www.youtube.com/watch?v=song{n}"}
+            songs.append(song)
+            if n in NEW_SONGS:
+                continue  # added later from the event page
             page.goto(base + "/admin/songs/new")
-            page.get_by_label("Title").fill(title)
-            page.get_by_label("Author / artist").fill(f"Composer {n}")
-            video = f"https://www.youtube.com/watch?v=song{n}"
-            page.get_by_label("YouTube link (default version)").fill(video)
-            page.get_by_label("Lyrics").fill(lyrics)
-            page.click("button:has-text('Save')")
-            page.wait_for_url(lambda u: u.rsplit("/", 1)[-1].isdigit())
-            page.get_by_test_id("chord-input").set_input_files(str(path))
-            expect(page.locator("text=Chord sheet uploaded")).to_be_visible()
-            songs.append({"id": int(page.url.rsplit("/", 1)[1]), "title": title, "lyrics": lyrics, "pages": pages, "video": video})
-        print(f"   {len(songs)} songs created")
+            page.get_by_label("Title").fill(song["title"])
+            fill_song_page(page, song, files_dir, n)
+        print(f"   {len(songs) - len(NEW_SONGS)} songs created on the song page")
 
         print("2. Create Sunday Mass, then give it 10 songs")
         page.goto(base + "/admin")
@@ -200,8 +235,16 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         for i in range(10):
             page.get_by_role("button", name="Add song").click()
             dialog = page.locator("dialog[open]")
-            page.keyboard.type(songs[i]["title"])  # search box is focused; exact match is the first option
-            dialog.get_by_role("option").first.click()
+            page.keyboard.type(songs[i]["title"])  # search box is focused: type without clicking
+            if i + 1 in NEW_SONGS:
+                new_option = dialog.get_by_role("option", name=f"Add “{songs[i]['title']}” as new song")
+                expect(new_option).to_be_visible()
+                if i == 6:
+                    page.screenshot(path=str(shots / "desktop-add-song.png"))
+                new_option.click()
+                expect(dialog.get_by_label("Song title")).to_have_value(songs[i]["title"])
+            else:
+                dialog.get_by_role("option").first.click()  # exact match comes first
             dialog.get_by_label("Label").fill(LABELS[i])
             if i == 1:
                 dialog.get_by_label("YouTube link").fill("https://youtu.be/gloria-live")
@@ -215,6 +258,17 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         page.reload()
         expect(rows.nth(4)).to_contain_text(songs[5]["title"])
         order = [songs[i] for i in (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)]
+
+        print("   fill in the two new songs from the lineup")
+        for n in sorted(NEW_SONGS):
+            song = songs[n - 1]
+            page.get_by_test_id("lineup").get_by_text(song["title"], exact=True).click()
+            page.wait_for_url(lambda u: "/admin/songs/" in u)
+            expect(page.get_by_label("Lyrics")).to_have_value("")  # created with the title only
+            fill_song_page(page, song, files_dir, n)
+            page.goto(f"{base}/admin/events/{mass_id}")
+            expect(rows).to_have_count(10)
+        page.screenshot(path=str(shots / "desktop-event.png"), full_page=True)
 
         print("3. Duplicate for next week (from the home screen) and swap one song")
         page.goto(base + "/admin")
@@ -242,6 +296,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         link = page.get_by_test_id("team-link").inner_text()
         phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
         t = phone.new_page()
+        no_native_dialogs(t)
         t.goto(link)
         expect(t.get_by_test_id("team-upcoming").locator("li")).to_have_count(2)
         expect(t.get_by_test_id("team-upcoming").locator(".badge.draft")).to_have_count(2)
@@ -273,15 +328,37 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         with ctx.expect_page() as new_tab:
             page.get_by_test_id("print-lyrics").click()
         printable = new_tab.value
+        no_native_dialogs(printable)
         expect(printable.get_by_test_id("print-song")).to_have_count(10)
         printable.emulate_media(media="print")
         lyrics_path = downloads / "lyrics.pdf"
         printable.pdf(path=str(lyrics_path), format="Letter", print_background=True)
+
+        print("6. Screenshots on a phone-size screen")
+        admin_phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        m = admin_phone.new_page()
+        no_native_dialogs(m)
+        m.goto(base + "/admin")
+        m.fill("input[type=password]", PASSWORD)
+        m.click("text=Log in")
+        expect(m).to_have_url(base + "/admin")
+        m.goto(f"{base}/admin/events/{mass_id}")
+        expect(m.get_by_test_id("lineup-row")).to_have_count(10)
+        assert m.evaluate("document.documentElement.scrollWidth") <= 390, "horizontal scroll on phone (admin)"
+        m.screenshot(path=str(shots / "phone-event.png"), full_page=True)
+        m.get_by_role("button", name="Add song").click()
+        m.keyboard.type("Song 1")
+        expect(m.locator("dialog[open]").get_by_role("option").first).to_be_visible()
+        m.screenshot(path=str(shots / "phone-add-song.png"))
+        m.keyboard.press("Escape")
+        expect(m.locator("dialog[open]")).to_have_count(0)
+        print(f"   screenshots in {shots}")
         browser.close()
 
     print("Checking saved data and files")
     con = sqlite3.connect(data_dir / "app.db")
     events = con.execute("select count(*) from event").fetchone()[0]
+    song_rows = con.execute("select title, lyrics, chord_file_path from song order by title").fetchall()
     items = con.execute("select count(*) from lineup_item").fetchone()[0]
     orig = con.execute("select song_id from lineup_item where event_id=? order by position", (mass_id,)).fetchall()
     dup = con.execute("select song_id, label from lineup_item where event_id=? order by position", (copy_id,)).fetchall()
@@ -294,6 +371,10 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
     expected_chord_pages = sum(s["pages"] for s in order)
 
     checks = [
+        ("11 songs saved, none duplicated", [r[0] for r in song_rows] == [s["title"] for s in songs], len(song_rows)),
+        ("songs added as new have lyrics and chords now",
+         all(r[1] and r[2] for r in song_rows if int(r[0][-2:]) in NEW_SONGS), [r[0] for r in song_rows if int(r[0][-2:]) in NEW_SONGS]),
+        ("no native browser popups", not NATIVE_DIALOGS, NATIVE_DIALOGS or "none"),
         ("2 events saved", events == 2, events),
         ("20 lineup items saved", items == 20, items),
         ("original lineup in reordered order", [r[0] for r in orig] == [s["id"] for s in order], orig),

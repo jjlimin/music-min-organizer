@@ -3,12 +3,12 @@
 A local web app for a worship team or music ministry. The admin builds the lineup for each event (mass, conference, worship night) from a reusable song library. The team then opens one share link on their phones to see lyrics, chord sheets and YouTube references.
 
 - **Song library:** typed lyrics, one chord sheet (PDF, PNG or JPG), and a default YouTube link per song.
-- **Events:** an ordered lineup with labels (Entrance, Offertory, Morning Worship…), a per-event YouTube version, a playlist link, notes, and Draft/Final status.
-- **Duplicate:** copy last week's event to start the next one.
+- **Events:** create one with just its details, then add songs on its page. Search the library or type a new title to add it on the spot; lyrics and chords can come later. Drag songs to reorder them. Each lineup item can have a label (Entrance, Offertory, Morning Worship…), a per-event YouTube version and a note. Events also have a playlist link, notes, and Draft/Final status.
+- **Duplicate:** copy last week's event to start the next one (from the Events list).
 - **Team link:** one read-only link with no accounts. Laid out for phones, with Lyrics/Chords tabs and Next/Previous buttons.
 - **Exports:** PowerPoint lyric slides, a condensed lyrics packet to print (as few pages as possible), and one merged PDF of all chord sheets.
 
-Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md)
+Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md) · iteration 1 (after user testing): [brainstorm](plans/iteration1/brainstorm_ux-redesign.md) · [spec](plans/iteration1/feature_spec_ux-redesign.md)
 
 ## Quick start with Docker (one command)
 
@@ -109,7 +109,7 @@ Reaching phones outside your Wi-Fi needs hosting, which this prototype doesn't i
 
 ## Printing
 
-On an event page, under **Print & export**:
+On an event page, in the **Print & export** panel on the right (on a phone or narrow window, tap the **Print & export** button at the top):
 
 - **Download PowerPoint:** a title slide per song, then one slide per stanza. A blank line in the lyrics starts a new slide. In the song editor you can also split or join slides from the preview.
 - **Print lyrics:** a condensed packet for singers. Choose 1–3 columns and the font size, then print or "Save as PDF".
@@ -139,15 +139,16 @@ cd frontend && npm run build && cd ..
 backend/.venv/Scripts/python e2e/journey.py
 ```
 
-The journey script follows the main flow from the spec:
+The journey script follows the main flow:
 
-1. Create 11 songs with chord sheets.
-2. Build a 10-song mass and reorder it.
-3. Duplicate the mass and swap a song.
+1. Create 9 songs with chord sheets on the song page.
+2. Create a mass from the **+ New event** popup. Add 10 songs with the **Add song** popup: 8 from the library and 2 typed in as new songs. Drag one song up. Then open the two new songs from the lineup and add their lyrics and chord sheets.
+3. Duplicate the mass from the Events list and swap a song in its edit popup.
 4. Walk the lineup on a phone-size screen through the team link.
 5. Download the slides and the chord packet, and print the lyrics packet.
+6. Save desktop and phone screenshots of the event page and the add-song popup.
 
-It then checks the database, the uploads folder and every downloaded file.
+Any browser popup (alert, confirm or prompt) fails the run, since the app should only use its own. It then checks the database, the uploads folder and every downloaded file.
 
 To run the same journey against the Docker image, start a container on an empty, throwaway data folder with the test password. Then point the script at it:
 
