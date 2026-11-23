@@ -2,7 +2,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import AdminLayout from './components/AdminLayout.tsx'
 import LoginPage from './pages/LoginPage.tsx'
 import EventsPage from './pages/EventsPage.tsx'
-import EventEditPage from './pages/EventEditPage.tsx'
+import EventPage from './pages/EventPage.tsx'
 import SongsPage from './pages/SongsPage.tsx'
 import SongEditPage from './pages/SongEditPage.tsx'
 import SettingsPage from './pages/SettingsPage.tsx'
@@ -20,7 +20,9 @@ export default function App() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/admin" element={<AdminLayout />}>
           <Route index element={<EventsPage />} />
-          <Route path="events/:id" element={<EventEditPage />} />
+          {/* Old bookmark: new events are created from the "+ New event" popup on the home screen. */}
+          <Route path="events/new" element={<Navigate to="/admin" replace />} />
+          <Route path="events/:id" element={<EventPage />} />
           <Route path="events/:id/print" element={<PrintLyricsPage />} />
           <Route path="songs" element={<SongsPage />} />
           <Route path="songs/:id" element={<SongEditPage />} />
