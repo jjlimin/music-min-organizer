@@ -35,7 +35,13 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
     headers.set('Content-Type', 'application/json')
     body = JSON.stringify(json)
   }
-  const res = await fetch(path, { ...rest, headers, body, credentials: 'same-origin' })
+  let res: Response
+  try {
+    res = await fetch(path, { ...rest, headers, body, credentials: 'same-origin' })
+  } catch {
+    // fetch only throws when the server can't be reached at all (offline, server stopped).
+    throw new ApiError(0, "Can't reach the server. Check the connection and try again.", null)
+  }
   if (!res.ok) {
     let data: unknown = null
     try {
