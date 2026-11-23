@@ -92,3 +92,15 @@ def test_lan_addresses_override_and_docker(admin, monkeypatch):
 
 def test_health(client):
     assert client.get("/api/health").json() == {"ok": True}
+
+
+def test_team_song_library(admin, client):
+    token = token_of(admin)
+    song = make_song(admin, title="Amazing Grace")
+    r = client.get(f"/api/team/{token}/songs")
+    assert r.status_code == 200
+    assert [s["title"] for s in r.json()] == ["Amazing Grace"]
+    r = client.get(f"/api/team/{token}/songs/{song['id']}")
+    assert r.status_code == 200 and r.json()["lyrics"] == song["lyrics"]
+    assert client.get(f"/api/team/{token}/songs/999").status_code == 404
+    assert client.get("/api/team/wrong-token/songs").status_code == 404

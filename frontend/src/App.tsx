@@ -11,6 +11,8 @@ import TeamLayout from './pages/team/TeamLayout.tsx'
 import TeamHome from './pages/team/TeamHome.tsx'
 import TeamEvent from './pages/team/TeamEvent.tsx'
 import TeamSong from './pages/team/TeamSong.tsx'
+import TeamSongs, { TeamLibrarySong } from './pages/team/TeamSongs.tsx'
+import TeamSettings from './pages/team/TeamSettings.tsx'
 
 export default function App() {
   return (
@@ -32,6 +34,9 @@ export default function App() {
           <Route index element={<TeamHome />} />
           <Route path="events/:eventId" element={<TeamEvent />} />
           <Route path="events/:eventId/items/:itemId" element={<TeamSong />} />
+          <Route path="songs" element={<TeamSongs />} />
+          <Route path="songs/:songId" element={<TeamLibrarySong />} />
+          <Route path="settings" element={<TeamSettings />} />
         </Route>
         <Route path="*" element={<p className="page">Page not found.</p>} />
       </Routes>

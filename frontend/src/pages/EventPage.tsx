@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { Plus, Printer } from 'lucide-react'
 import { api } from '../api.ts'
 import EventDetailsModal from '../components/EventDetailsModal.tsx'
@@ -49,16 +49,15 @@ export default function EventPage() {
   return (
     <div className="event-layout">
       <div className="event-main">
-        <div className="row spread">
-          <Link to="/admin" className="small">← Events</Link>
-          {/* Phones and narrow windows: exports sit behind this button instead of the side panel. */}
+        {/* Phones and narrow windows: exports sit behind this button instead of the side panel. */}
+        <div className="row" style={{ justifyContent: 'flex-end' }}>
           <button type="button" className="exports-toggle" onClick={() => setShowExports(true)}>
             <Printer size={18} aria-hidden="true" /> Print &amp; export
           </button>
         </div>
         <EventView
           event={e}
-          itemHref={(item) => `/admin/songs/${item.song.id}`}
+          itemHref={(item) => `/admin/songs/${item.song.id}?event=${e.id}&item=${item.id}`}
           listTestId="lineup"
           detailsAction={<EditButton label="Edit event details" onClick={() => setEditingDetails(true)} />}
           lineupAction={

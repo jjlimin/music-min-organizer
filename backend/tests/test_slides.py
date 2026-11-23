@@ -1,6 +1,7 @@
 from io import BytesIO
 
 from pptx import Presentation
+from pptx.dml.color import RGBColor
 from pptx.util import Inches
 
 from app.exports.slides import font_size_for
@@ -37,6 +38,11 @@ def test_slides_export(admin):
     assert 'filename="2026-11-29_Sunday-Mass-Advent_slides.pptx"' in r.headers["content-disposition"]
 
     prs = Presentation(BytesIO(r.content))
+    # Black bold text on white.
+    for slide in prs.slides:
+        assert slide.background.fill.fore_color.rgb == RGBColor(0xFF, 0xFF, 0xFF)
+    lyric_run = prs.slides[1].shapes[0].text_frame.paragraphs[0].runs[0]
+    assert lyric_run.font.bold and lyric_run.font.color.rgb == RGBColor(0, 0, 0)
     assert prs.slide_width == Inches(13.333) and prs.slide_height == Inches(7.5)
     # (1 title + 3 chunks) + (1 title + 0) + (1 title + 2 chunks) = 8
     assert slide_lines(prs) == [
@@ -63,6 +69,6 @@ def test_export_requires_admin(client):
 
 
 def test_font_size_bounds():
-    assert font_size_for("Short") == 54
-    assert font_size_for("\n".join(["line"] * 12)) == 31
-    assert font_size_for("x" * 200) == 28  # never below the readable minimum
+    assert font_size_for("Short") == 66
+    assert font_size_for("\n".join(["line"] * 12)) == 34
+    assert font_size_for("x" * 200) == 34  # never below the readable minimum

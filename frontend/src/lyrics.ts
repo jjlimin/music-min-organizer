@@ -57,3 +57,15 @@ export function joinSlides(slides: string[][], slideIndex: number): string[][] {
     ...slides.slice(slideIndex + 2),
   ]
 }
+
+/**
+ * Lyric font size on a slide, as a percentage of the slide's width (CSS `cqw`).
+ * Same rule as the PowerPoint export (backend/app/exports/slides.py font_size_for):
+ * 34-66pt on a 960pt-wide slide, smaller for more lines or longer lines.
+ */
+export function slideFontCqw(lines: string[]): number {
+  const byHeight = 468 / (lines.length * 1.25)
+  const byWidth = 886 / (Math.max(1, ...lines.map((l) => l.length)) * 0.56)
+  const pt = Math.floor(Math.max(34, Math.min(66, byHeight, byWidth)))
+  return pt / 9.6
+}

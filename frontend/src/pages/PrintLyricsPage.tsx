@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { api } from '../api.ts'
 import { formatDate } from '../format.ts'
 import { chunkLyrics } from '../lyrics.ts'
@@ -40,7 +40,6 @@ export default function PrintLyricsPage() {
   return (
     <div className="print-page">
       <div className="print-controls row">
-        <Link to={`/admin/events/${e.id}`}>← Back to event</Link>
         <label className="row" style={{ flexDirection: 'row', alignItems: 'center' }}>
           Columns
           <select

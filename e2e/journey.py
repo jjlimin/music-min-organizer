@@ -148,6 +148,8 @@ def main() -> int:
 
 # Songs 07 and 10 are typed into the add-song popup as new songs (title only) and filled in later.
 NEW_SONGS = {7, 10}
+# Label changed on the song page when song 07 is filled in from the lineup.
+NEW_LABELS = {7: "Memorial Acclamation (sung)"}
 
 
 NATIVE_DIALOGS: list[str] = []
@@ -176,6 +178,24 @@ def fill_song_page(page, song: dict, files_dir: Path, n: int) -> None:
     expect(page.locator("text=Chord sheet uploaded")).to_be_visible()
     song["id"] = int(page.url.rsplit("/", 1)[1])
     song["pages"] = pages
+
+
+def fill_song_from_lineup(page, song: dict, files_dir: Path, n: int, label: str, new_label: str, event_url: str) -> None:
+    """Song page opened from a lineup row: upload chords, fill it in, change the row's label,
+    then Save goes back to the event page."""
+    path, pages = make_chord_file(files_dir, n)
+    song["id"] = int(page.url.split("?")[0].rsplit("/", 1)[1])
+    song["pages"] = pages
+    page.get_by_test_id("chord-input").set_input_files(str(path))
+    expect(page.locator("text=Chord sheet uploaded")).to_be_visible()
+    label_field = page.get_by_label("Label in Sunday Mass")
+    expect(label_field).to_have_value(label)
+    label_field.fill(new_label)
+    page.get_by_label("Author / artist").fill(f"Composer {n}")
+    page.get_by_label("YouTube link (default version)").fill(song["video"])
+    page.get_by_label("Lyrics").fill(song["lyrics"])
+    page.click("button:has-text('Save')")
+    page.wait_for_url(event_url)
 
 
 def drag_row(page, handle, target) -> None:
@@ -259,15 +279,23 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         expect(rows.nth(4)).to_contain_text(songs[5]["title"])
         order = [songs[i] for i in (0, 1, 2, 3, 5, 4, 6, 7, 8, 9)]
 
-        print("   fill in the two new songs from the lineup")
+        print("   fill in the two new songs from the lineup (Save goes back to the event)")
+        mass_url = f"{base}/admin/events/{mass_id}"
         for n in sorted(NEW_SONGS):
             song = songs[n - 1]
             page.get_by_test_id("lineup").get_by_text(song["title"], exact=True).click()
             page.wait_for_url(lambda u: "/admin/songs/" in u)
             expect(page.get_by_label("Lyrics")).to_have_value("")  # created with the title only
-            fill_song_page(page, song, files_dir, n)
-            page.goto(f"{base}/admin/events/{mass_id}")
+            fill_song_from_lineup(page, song, files_dir, n, LABELS[n - 1], NEW_LABELS.get(n, LABELS[n - 1]), mass_url)
             expect(rows).to_have_count(10)
+        expect(page.get_by_test_id("lineup")).to_contain_text(NEW_LABELS[7])
+        print("   sidebar expands and collapses")
+        page.get_by_role("button", name="Expand sidebar").click()
+        page.wait_for_timeout(300)  # width animates
+        assert page.locator(".sidebar").bounding_box()["width"] >= 180
+        page.get_by_role("button", name="Collapse sidebar").click()
+        page.wait_for_timeout(300)
+        assert page.locator(".sidebar").bounding_box()["width"] < 100
         page.screenshot(path=str(shots / "desktop-event.png"), full_page=True)
 
         print("3. Duplicate for next week (from the home screen) and swap one song")
@@ -291,6 +319,21 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         expect(dialog).to_have_count(0)
         expect(page.get_by_test_id("lineup").locator("li").nth(9)).to_contain_text(songs[10]["title"])
 
+        print("   delete a song that is in a lineup: it leaves the library and the lineup")
+        page.get_by_role("button", name="Add song").click()
+        dialog = page.locator("dialog[open]")
+        page.keyboard.type("Throwaway")
+        dialog.get_by_role("option", name="Add “Throwaway” as new song").click()
+        dialog.get_by_role("button", name="Add to lineup").click()
+        expect(page.get_by_test_id("lineup").locator("li")).to_have_count(11)
+        page.get_by_test_id("lineup").get_by_text("Throwaway", exact=True).click()
+        page.get_by_role("button", name="Delete song").click()
+        dialog = page.locator("dialog[open]")
+        expect(dialog).to_contain_text("from the lineup of 1 event")
+        dialog.get_by_role("button", name="Delete song").click()
+        page.wait_for_url(f"{base}/admin/events/{copy_id}")
+        expect(page.get_by_test_id("lineup").locator("li")).to_have_count(10)
+
         print("4. Team link on a phone, no login")
         page.goto(base + "/admin/settings")
         link = page.get_by_test_id("team-link").inner_text()
@@ -312,6 +355,16 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         t.get_by_role("tab", name="Chords").click()
         expect(t.locator(".chord-image img, .chord-pdf a").first).to_be_visible()
         assert t.evaluate("document.documentElement.scrollWidth") <= 390, "horizontal scroll on phone"
+        print("   team sidebar: song library and settings, read-only")
+        t.get_by_role("link", name="Songs").click()
+        expect(t.get_by_test_id("team-songs").locator("li")).to_have_count(11)
+        expect(t.get_by_text("New song")).to_have_count(0)
+        t.get_by_test_id("team-songs").get_by_text(songs[2]["title"], exact=True).click()
+        expect(t.locator("h1")).to_have_text(songs[2]["title"])
+        expect(t.get_by_test_id("team-lyrics")).to_contain_text("Verse 1, line 1")
+        t.get_by_role("link", name="Settings").click()
+        expect(t.get_by_test_id("team-link")).to_have_text(link)
+        expect(t.get_by_text("Make a new link")).to_have_count(0)
         assert t.request.get(base + "/api/admin/events").status == 401
         assert "Download" not in t.content()
 
@@ -361,6 +414,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
     song_rows = con.execute("select title, lyrics, chord_file_path from song order by title").fetchall()
     items = con.execute("select count(*) from lineup_item").fetchone()[0]
     orig = con.execute("select song_id from lineup_item where event_id=? order by position", (mass_id,)).fetchall()
+    orig_labels = [r[0] for r in con.execute("select label from lineup_item where event_id=? order by position", (mass_id,))]
     dup = con.execute("select song_id, label from lineup_item where event_id=? order by position", (copy_id,)).fetchall()
     con.close()
     uploads = list((data_dir / "uploads").iterdir())
@@ -377,6 +431,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         ("no native browser popups", not NATIVE_DIALOGS, NATIVE_DIALOGS or "none"),
         ("2 events saved", events == 2, events),
         ("20 lineup items saved", items == 20, items),
+        ("label changed on the song page was saved", NEW_LABELS[7] in orig_labels, orig_labels),
         ("original lineup in reordered order", [r[0] for r in orig] == [s["id"] for s in order], orig),
         ("copy has swapped last song", dup[9] == (songs[10]["id"], "Recessional") and [r[0] for r in dup[:9]] == [s["id"] for s in order[:9]], dup),
         ("11 chord files in uploads", len(uploads) == 11, len(uploads)),
