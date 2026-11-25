@@ -67,8 +67,12 @@ cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
 
 Edit `.env`:
 
-- `ADMIN_PASSWORD`: the password for the admin login page.
-- `SESSION_SECRET`: a long random string. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`.
+- `ADMIN_PASSWORD`: the password for the admin login page. At least 12 characters.
+- `SESSION_SECRET`: a random string of at least 32 characters. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Changing it logs everyone out.
+
+The app refuses to start if either one is missing, too short, or still the example value. After 5 wrong passwords within 15 minutes, logins from that address are blocked for up to 15 minutes.
+
+Optional: `COOKIE_SECURE=true` once the app is served over HTTPS, and `API_DOCS=true` to see the interactive API docs at `/docs` while developing.
 
 ## Run it
 
@@ -154,7 +158,7 @@ To run the same journey against the Docker image, start a container on an empty,
 
 ```bash
 mkdir /tmp/mmo-e2e-data
-docker run -d --name mmo-e2e -p 8765:8000 -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=test \
+docker run -d --name mmo-e2e -p 8765:8000 -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=e2e-session-secret-0123456789abcdef \
   -v /tmp/mmo-e2e-data:/app/data music-min-organizer
 backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir /tmp/mmo-e2e-data
 docker rm -f mmo-e2e
