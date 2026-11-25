@@ -1,6 +1,8 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+// Bundled with the app (no request to Google), so it also works offline.
+import '@fontsource-variable/google-sans-flex'
 import './index.css'
 import App from './App.tsx'
 import { ApiError } from './api.ts'

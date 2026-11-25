@@ -20,7 +20,7 @@
   --sidebar-w: 84px;
   --sidebar-w-open: 200px;
   --tabbar-h: 64px;
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Google Sans Flex Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
   color: var(--text);
   background: var(--bg);
