@@ -168,17 +168,17 @@ These attacks already fail, and should stay covered by tests:
 
 Ordered by value for effort. All of these are code changes, testable locally with `pytest`.
 
-| # | Fix | Issue | Effort |
-|---|---|---|---|
-| 1 | Refuse to start with default or weak `ADMIN_PASSWORD` / `SESSION_SECRET` | 5 | Small |
-| 2 | Limit login attempts (for example 5 failures per IP per 15 min, then 429) | 4 | Small |
-| 3 | `COOKIE_SECURE` setting for the session cookie | 2 | Small |
-| 4 | Turn off `/docs`, `/redoc` and `/openapi.json` | 7 | Tiny |
-| 5 | Security headers middleware (`X-Frame-Options`, `nosniff`, `Referrer-Policy`) | 8 | Small |
-| 6 | Backup script or "Download backup" button (SQLite backup API + uploads zip) | 9 | Medium |
-| 7 | Run `pip-audit` and `npm audit`, update anything flagged | 10 | Small |
-| 8 | "Log out all devices" via a session version, and a shorter session lifetime | 3 | Medium |
-| 9 | Optimistic locking (`409 Conflict`) for events, lineups and songs | 11 | Medium |
+| # | Fix | Issue | Effort | Status |
+|---|---|---|---|---|
+| 1 | Refuse to start with default or weak `ADMIN_PASSWORD` / `SESSION_SECRET` | 5 | Small | Done (PR A) |
+| 2 | Limit login attempts (5 failures per IP per 15 min, then 429) | 4 | Small | Done (PR A) |
+| 3 | `COOKIE_SECURE` setting for the session cookie | 2 | Small | Done (PR A) |
+| 4 | Turn off `/docs`, `/redoc` and `/openapi.json` (`API_DOCS=true` turns them back on) | 7 | Tiny | Done (PR A) |
+| 5 | Security headers middleware (`X-Frame-Options: SAMEORIGIN`, `nosniff`, `Referrer-Policy`) | 8 | Small | Done (PR A) |
+| 6 | Backup script or "Download backup" button (SQLite backup API + uploads zip) | 9 | Medium | Open |
+| 7 | Run `pip-audit` and `npm audit`, update anything flagged | 10 | Small | Open |
+| 8 | "Log out all devices" via a session version, and a shorter session lifetime | 3 | Medium | Open |
+| 9 | Optimistic locking (`409 Conflict`) for events, lineups and songs | 11 | Medium | Open |
 
 Suggested grouping into PRs:
 

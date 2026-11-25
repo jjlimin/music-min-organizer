@@ -130,7 +130,7 @@ def main() -> int:
     downloads.mkdir()
     port = free_port()
     base = f"http://127.0.0.1:{port}"
-    env = {**os.environ, "DATA_DIR": str(data_dir), "ADMIN_PASSWORD": PASSWORD, "SESSION_SECRET": "e2e-secret-value"}
+    env = {**os.environ, "DATA_DIR": str(data_dir), "ADMIN_PASSWORD": PASSWORD, "SESSION_SECRET": "e2e-session-secret-0123456789abcdef"}
     server = subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app.main:create_app", "--factory", "--port", str(port)],
         cwd=BACKEND, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
