@@ -1,18 +1,18 @@
-/* Light mode only: very light pastel purple. */
+/* Light mode only: very light pastel blue. */
 :root {
   color-scheme: light;
-  --bg: #f7f4fc;
+  --bg: #f4f7fc;
   --surface: #ffffff;
-  --text: #241f2e;
-  --muted: #6c6577;
-  --border: #e6def3;
-  /* Pastel purple fill for primary (CTA) buttons; text on it stays dark for contrast. */
-  --primary: #b9a3e3;
-  --primary-hover: #a58bd9;
-  --on-primary: #241f2e;
-  /* Deeper purple for links, numbers and small accent text (readable on light backgrounds). */
-  --accent: #6d4bb0;
-  --accent-soft: #efe8fa;
+  --text: #1f2633;
+  --muted: #626b78;
+  --border: #dee6f3;
+  /* Navy fill for primary (CTA) buttons, with white text on it. */
+  --primary: #0c3073;
+  --primary-hover: #1a4590;
+  --on-primary: #ffffff;
+  /* Deeper blue for links, numbers and small accent text (readable on light backgrounds). */
+  --accent: #2f5fa8;
+  --accent-soft: #e8f0fa;
   --danger: #b3261e;
   --ok: #1e7a3c;
   --warn-bg: #fff4d6;
@@ -82,9 +82,16 @@ button.icon { padding: 0.3rem 0.55rem; }
   background: var(--surface); border-right: 1px solid var(--border);
 }
 .sidebar-brand {
-  align-self: center; display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 0.8rem;
-  border-radius: 12px; background: var(--primary); color: var(--on-primary); font-size: 1.3rem; font-weight: 800;
+  position: relative; align-self: center; display: block; width: 40px; height: 40px; margin-bottom: 0.8rem;
+  padding: 0; border: none; border-radius: 50%; background: none; overflow: hidden;
 }
+.sidebar-brand img { display: block; width: 100%; height: 100%; }
+/* Panel icon hidden over the logo; it shows on hover or keyboard focus. */
+.sidebar-brand-icon {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  background: var(--primary); color: var(--on-primary); opacity: 0; transition: opacity 0.12s ease;
+}
+.sidebar-brand:hover .sidebar-brand-icon, .sidebar-brand:focus-visible .sidebar-brand-icon { opacity: 1; }
 .nav-item {
   display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.55rem 0.25rem;
   border: none; border-radius: 10px; background: none; color: var(--muted);
@@ -93,16 +100,12 @@ button.icon { padding: 0.3rem 0.55rem; }
 .nav-item:hover { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
 .nav-item.active { color: var(--accent); background: var(--accent-soft); }
 .nav-logout { margin-top: auto; }
-.sidebar-toggle {
-  align-self: center; display: grid; place-items: center; padding: 0.4rem; margin-bottom: 0.4rem;
-  border: none; background: none; color: var(--muted);
-}
-.sidebar-toggle:hover { color: var(--accent); background: var(--accent-soft); }
 .shell { padding-left: var(--sidebar-w); transition: padding-left 0.15s ease; }
 .shell.expanded { padding-left: var(--sidebar-w-open); }
 .shell.expanded .sidebar { width: var(--sidebar-w-open); padding: 0.9rem 0.75rem; }
-.shell.expanded .sidebar-top { display: flex; align-items: center; justify-content: space-between; }
-.shell.expanded .sidebar-brand, .shell.expanded .sidebar-toggle { align-self: auto; margin-bottom: 0.8rem; }
+.shell.expanded .sidebar-top { flex-direction: row; align-items: center; gap: 0.75rem; margin-bottom: 0.8rem; }
+.shell.expanded .sidebar-brand { align-self: auto; margin-bottom: 0; }
+.sidebar-title { font-size: 0.95rem; font-weight: 700; color: var(--text); white-space: nowrap; }
 .shell.expanded .nav-item { flex-direction: row; gap: 0.75rem; padding: 0.6rem 0.75rem; font-size: 0.95rem; }
 .sidebar-top { display: flex; flex-direction: column; align-items: center; }
 
@@ -191,10 +194,10 @@ details.past summary h2 { margin: 0; }
   border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem;
   width: min(420px, calc(100vw - 32px)); background: var(--surface); color: var(--text);
 }
-.dialog::backdrop { background: rgb(36 31 46 / 0.35); }
+.dialog::backdrop { background: rgb(31 38 51 / 0.35); }
 
 /* Modal (components/Modal.tsx) */
-.modal { padding: 0; width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-shadow: 0 12px 40px rgb(36 31 46 / 0.18); }
+.modal { padding: 0; width: min(600px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-shadow: 0 12px 40px rgb(31 38 51 / 0.18); }
 .modal[open] { display: flex; flex-direction: column; }
 .modal.small { width: min(400px, calc(100vw - 32px)); }
 .modal.large { width: min(960px, calc(100vw - 32px)); }
@@ -240,7 +243,7 @@ button.danger.solid { background: var(--danger); border-color: var(--danger); co
 .list > li.with-action { display: flex; align-items: center; gap: 0.25rem; padding-right: 0.6rem; }
 .list > li.with-action > a { flex: 1; min-width: 0; }
 .list > li.sortable { position: relative; padding-left: 0.25rem; background: var(--surface); }
-.list > li.sortable.dragging { z-index: 5; box-shadow: 0 8px 24px rgb(36 31 46 / 0.18); border-color: var(--primary); }
+.list > li.sortable.dragging { z-index: 5; box-shadow: 0 8px 24px rgb(31 38 51 / 0.18); border-color: var(--primary); }
 .drag-handle {
   border: none; background: none; padding: 0.5rem 0.2rem; color: var(--muted); cursor: grab;
   touch-action: none; /* lets a finger drag the handle instead of scrolling the page */

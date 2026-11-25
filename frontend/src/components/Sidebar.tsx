@@ -38,17 +38,21 @@ export default function Shell({ nav, footer, children }: { nav: NavEntry[]; foot
       {/* Same markup on every screen size; CSS turns it into a bottom tab bar on phones. */}
       <nav className="sidebar" aria-label="Main">
         <div className="sidebar-top">
-          <span className="sidebar-brand" aria-hidden="true">♪</span>
+          {/* The logo is the expand/collapse button: hovering it swaps in the panel icon. */}
           <button
             type="button"
-            className="sidebar-toggle"
+            className="sidebar-brand"
             onClick={toggle}
             aria-expanded={expanded}
             aria-label={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
             title={expanded ? 'Collapse sidebar' : 'Expand sidebar'}
           >
-            <ToggleIcon size={20} aria-hidden="true" />
+            <img src="/cfc-logo.svg" alt="" />
+            <span className="sidebar-brand-icon" aria-hidden="true">
+              <ToggleIcon size={20} />
+            </span>
           </button>
+          {expanded && <span className="sidebar-title">Music Ministry</span>}
         </div>
         {nav.map(({ to, label, icon: Icon, end }) => (
           <NavLink key={to} to={to} end={end} className="nav-item">
