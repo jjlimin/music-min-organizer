@@ -13,6 +13,11 @@ folder and use the password below (E2E_PASSWORD, default "e2e-password"):
 
     backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir <folder>
 
+For the production setup behind Caddy on this computer (DOMAIN=localhost, Caddy's own
+local certificate), add --insecure to accept that certificate:
+
+    backend/.venv/Scripts/python e2e/journey.py --url https://localhost --data-dir <folder> --insecure
+
 Steps (plans/project_spec.md 6.2, updated for plans/iteration1/feature_spec_ux-redesign.md):
  1. Log in; create 9 songs on the song page with lyrics, chord sheets (PDF / PNG / JPG) and
     YouTube links.
@@ -37,6 +42,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import ssl
 import urllib.request
 from pathlib import Path
 
@@ -48,6 +54,8 @@ from pypdf import PdfReader, PdfWriter
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / "backend"
 PASSWORD = os.environ.get("E2E_PASSWORD", "e2e-password")
+# --insecure: accept a certificate that isn't publicly trusted (Caddy's local one for localhost).
+IGNORE_HTTPS_ERRORS = False
 LABELS = [
     "Entrance", "Gloria", "Responsorial Psalm", "Gospel Acclamation", "Offertory",
     "Holy", "Memorial Acclamation", "Lamb of God", "Communion", "Recessional",
@@ -94,7 +102,8 @@ def make_chord_file(folder: Path, n: int) -> tuple[Path, int]:
 def wait_until_up(base: str) -> None:
     for _ in range(150):
         try:
-            urllib.request.urlopen(base + "/login", timeout=1)
+            context = ssl._create_unverified_context() if IGNORE_HTTPS_ERRORS else None
+            urllib.request.urlopen(base + "/login", timeout=1, context=context)
             return
         except OSError:
             time.sleep(0.2)
@@ -105,7 +114,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", help="test an already-running server instead of starting one")
     parser.add_argument("--data-dir", type=Path, help="data folder used by that server (required with --url)")
+    parser.add_argument("--insecure", action="store_true", help="accept a local, untrusted HTTPS certificate")
     args = parser.parse_args()
+    global IGNORE_HTTPS_ERRORS
+    IGNORE_HTTPS_ERRORS = args.insecure
 
     if args.url:
         if not args.data_dir:
@@ -215,7 +227,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
 
     with sync_playwright() as p:
         browser = p.chromium.launch()
-        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True)
+        ctx = browser.new_context(viewport={"width": 1280, "height": 900}, accept_downloads=True, ignore_https_errors=IGNORE_HTTPS_ERRORS)
         page = ctx.new_page()
         no_native_dialogs(page)
         shots = downloads.parent / "screenshots"
@@ -337,7 +349,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         print("4. Team link on a phone, no login")
         page.goto(base + "/admin/settings")
         link = page.get_by_test_id("team-link").inner_text()
-        phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, ignore_https_errors=IGNORE_HTTPS_ERRORS)
         t = phone.new_page()
         no_native_dialogs(t)
         t.goto(link)
@@ -388,7 +400,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         printable.pdf(path=str(lyrics_path), format="Letter", print_background=True)
 
         print("6. Screenshots on a phone-size screen")
-        admin_phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        admin_phone = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True, ignore_https_errors=IGNORE_HTTPS_ERRORS)
         m = admin_phone.new_page()
         no_native_dialogs(m)
         m.goto(base + "/admin")

@@ -1,0 +1,11 @@
+# Caddy config for production (docker-compose.prod.yml).
+# Caddy gets and renews a Let's Encrypt certificate for DOMAIN on its own,
+# and redirects http:// to https://.
+{$DOMAIN} {
+	encode zstd gzip
+
+	# Browsers remember to always use HTTPS for this site (one year).
+	header Strict-Transport-Security "max-age=31536000"
+
+	reverse_proxy app:8000
+}

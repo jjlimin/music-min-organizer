@@ -1,0 +1,40 @@
+# Production: the app behind Caddy, which serves HTTPS and gets certificates automatically.
+# Used on the server (see plans/runbook.md):
+#   docker compose -f docker-compose.prod.yml up --build -d
+# Needs in .env: ADMIN_PASSWORD, SESSION_SECRET and DOMAIN (for example yourteam.duckdns.org).
+services:
+  app:
+    build: .
+    image: music-min-organizer
+    env_file: .env
+    environment:
+      # Login cookie only travels over HTTPS.
+      COOKIE_SECURE: "true"
+      # Trust Caddy's X-Forwarded-For / X-Forwarded-Proto so the app sees each visitor's real
+      # address (the login limit counts wrong passwords per address). "*" is safe only because
+      # the app publishes no port: the only thing that can reach it is Caddy on this network.
+      FORWARDED_ALLOW_IPS: "*"
+    # No "ports:" on purpose. Port 8000 is reachable only from Caddy, never from the internet.
+    volumes:
+      - ./data:/app/data # database + chord sheets, outside the container
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80" # needed for certificates and the redirect to HTTPS
+      - "443:443"
+      - "443:443/udp" # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, for example DOMAIN=yourteam.duckdns.org}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data # certificates: kept so restarts don't request new ones
+      - caddy_config:/config
+    depends_on:
+      - app
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
