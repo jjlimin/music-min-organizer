@@ -1,7 +1,7 @@
 # Deployment plan: AWS Lightsail
 
 Date: 2026-11-25 (updated 2026-11-26)
-Status: planned, not started.
+Status: **live since 2026-11-26** on Lightsail (eu-north-1, Stockholm) with a DuckDNS subdomain. All launch checks passed. Open: Builder ID MFA, spend limit after upgrading, Alembic migrations.
 
 > **Change 2026-11-26: AWS account setup rewritten for the new AWS account type.**
 > The AWS account was created with AWS's new default sign-up ("Sign up for AWS (new)", introduced September 2026). This account type works differently from the classic account this plan was written for:
@@ -183,10 +183,10 @@ Same workflow as today, plus one deploy step:
 | # | Who | What | Status |
 |---|---|---|---|
 | 1 | Claude | PR: production compose, Caddy, forwarded client address, `deploy.sh`, runbook | Done (#44, #45) |
-| 2 | Admin | AWS account (done), Builder ID MFA (two devices), check Region; spend limit after upgrading to a paid plan | In progress |
-| 3 | Admin | Choose and set up a domain | Open |
-| 4 | Both | Create the instance, static IP, point DNS at it, firewall, snapshots, server setup | Open |
-| 5 | Both | HTTPS check, regenerate team link, send it to the team | Open |
+| 2 | Admin | AWS account (done), Region checked: eu-north-1 (done), Builder ID MFA (two devices; **not done yet**), spend limit after upgrading to a paid plan (before 25 May 2027) | Mostly done |
+| 3 | Admin | Choose and set up a domain (DuckDNS subdomain) | Done |
+| 4 | Both | Create the instance, static IP, point DNS at it, firewall, snapshots, server setup | Done |
+| 5 | Both | HTTPS check, regenerate team link, send it to the team | Done (2026-11-26) |
 | 6 | Claude | PR: Alembic migrations (before the first table-changing feature) | Open |
 
 Steps 1, 2 and 3 can happen at the same time.
