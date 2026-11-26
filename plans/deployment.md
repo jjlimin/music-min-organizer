@@ -13,7 +13,7 @@ Status: planned, not started.
 >
 > Affected sections: 2 (AWS account setup), 4.1 (Region), 6 (cost) and the order of work.
 >
-> **Also changed 2026-11-26: DNS now comes before the app starts.** Previously the app (and Caddy) started in step 4.5 and DNS was pointed in step 4.6, so Caddy's first certificate request would fail and could hit Let's Encrypt rate limits. DNS is now step 4.3, right after the static IP is attached. Section 3 now explains that registering the domain needs no IP.
+> **Also changed 2026-11-26: DNS now comes before the app starts.** Previously the app (and Caddy) started in step 4.5 and DNS was pointed in step 4.6, so Caddy's first certificate request would fail and could hit Let's Encrypt rate limits. DNS is now step 4.3, right after the static IP is attached. Section 3 now explains that registering the domain needs no IP, and that the home IP DuckDNS fills in should be replaced with a `127.0.0.1` placeholder right away (DNS records are public and kept in history).
 > Sources: [Compare sign-up options](https://docs.aws.amazon.com/accounts/latest/reference/sign-up-for-aws.html), [Supported services (new sign-up)](https://docs.aws.amazon.com/accounts/latest/reference/supported-services-sign-up-new.html), [Spend limits](https://docs.aws.amazon.com/accounts/latest/reference/create-spend-limit.html), [Register MFA devices](https://docs.aws.amazon.com/accounts/latest/reference/register-mfa-devices.html), [Project Regions](https://docs.aws.amazon.com/accounts/latest/reference/project-regions.html).
 
 Goal: run the app on the internet so the team can open lineups, lyrics and chord sheets from anywhere (home, mobile data), not only on the admin's Wi-Fi. First use is a one-month test with the team.
@@ -101,7 +101,15 @@ HTTPS certificates are issued to a **domain name**, not a bare IP address. Optio
 
 Switching domains later only changes the team link.
 
-This step only **reserves the name**; no server IP is needed yet. The name is needed for the production `.env` (`DOMAIN=...`) during server setup. Pointing it at the server happens in section 4, step 3, once the static IP exists. DuckDNS fills in the current home IP when the subdomain is created; that's harmless and gets replaced in section 4.
+This step only **reserves the name**; no server IP is needed yet. The name is needed for the production `.env` (`DOMAIN=...`) during server setup. Pointing it at the server happens in section 4, step 3, once the static IP exists. 
+
+**DuckDNS: replace the home IP right away.** When a subdomain is created, DuckDNS fills in the home router's **public IP** automatically. DNS records are public and stay in passive-DNS history sites even after they change, so the name would stay linked to the home connection. That is risky if the router forwards any ports, has UPnP on, or is out of date.
+
+1. Create the subdomain on DuckDNS.
+2. **Immediately** change its **current ip** to `127.0.0.1` and click **update ip**. That placeholder points nowhere useful and keeps the home IP out of DNS.
+3. In section 4, step 3, replace `127.0.0.1` with the Lightsail static IP.
+
+Also check the home router: no port forwarding that isn't needed, and UPnP off if nothing uses it.
 
 ---
 
@@ -115,10 +123,10 @@ Exact copy-paste commands go into the runbook in the code PR.
    - Plan: **1 GB RAM** or more (512 MB is too small to build the app). Check the current price on the Lightsail pricing page.
 2. **Attach a static IP** (free while attached). Without it the public address changes when the instance restarts.
 3. **DNS: point the domain at the static IP** (before the app starts, see the note below).
-   - DuckDNS: on the DuckDNS page, paste the static IP into the subdomain's **current ip** field and click **update ip**.
+   - DuckDNS: on the DuckDNS page, replace the `127.0.0.1` placeholder (section 3) with the static IP in the subdomain's **current ip** field and click **update ip**.
    - Bought domain: at the domain provider, add an **A record** pointing the domain (for example `music.yourdomain.com`) to the static IP.
    - Check: after a minute or two, `nslookup yourteam.duckdns.org` (or the bought domain) should return the static IP. Don't continue until it does.
-   - **Why before the app starts:** Caddy requests the HTTPS certificate as soon as it starts. If the domain still points somewhere else (for example the home IP DuckDNS filled in automatically), the request fails. Caddy retries, but repeated failures can hit Let's Encrypt rate limits and delay HTTPS.
+   - **Why before the app starts:** Caddy requests the HTTPS certificate as soon as it starts. If the domain still points somewhere else (for example the `127.0.0.1` placeholder), the request fails. Caddy retries, but repeated failures can hit Let's Encrypt rate limits and delay HTTPS.
 4. **Networking tab (firewall):** allow only **22** (SSH), **80** (HTTP, needed for certificates and redirects) and **443** (HTTPS). Do not open 8000.
 5. **Turn on automatic daily snapshots.**
 6. **Connect** with the browser-based SSH button and run the setup:
