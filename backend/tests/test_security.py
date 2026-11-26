@@ -147,3 +147,24 @@ def test_security_headers_on_every_response(client, path):
     assert r.headers["x-frame-options"] == "SAMEORIGIN"
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+
+
+# ---- Behind a reverse proxy (Caddy in production) ----
+
+
+def _behind_proxy(app) -> TestClient:
+    """The app wrapped the way uvicorn wraps it when FORWARDED_ALLOW_IPS trusts the proxy."""
+    from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
+
+    return TestClient(ProxyHeadersMiddleware(app, trusted_hosts="*"))
+
+
+def test_login_limit_uses_forwarded_client_address(app):
+    proxy = _behind_proxy(app)
+    blocked = {"X-Forwarded-For": "203.0.113.5"}
+    for _ in range(MAX_FAILED_LOGINS + 1):
+        proxy.post("/api/auth/login", json={"password": "wrong"}, headers=blocked)
+    assert proxy.post("/api/auth/login", json={"password": "wrong"}, headers=blocked).status_code == 429
+    # Another visitor coming through the same proxy is not blocked by the first one's guesses.
+    other = {"X-Forwarded-For": "198.51.100.7"}
+    assert proxy.post("/api/auth/login", json={"password": PASSWORD}, headers=other).status_code == 200
