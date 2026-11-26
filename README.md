@@ -168,9 +168,10 @@ docker rm -f mmo-e2e
 
 ```
 Dockerfile, docker-compose.yml   one-command run (see Quick start)
+docker-compose.prod.yml, Caddyfile, deploy.sh   production server with HTTPS (see plans/runbook.md)
 backend/   FastAPI + SQLModel (SQLite); app/routers/*, app/exports/{slides,chords}.py, tests/
 frontend/  React + TypeScript (Vite); src/pages/* (admin), src/pages/team/* (team view)
 shared/    test fixtures used by both backend and frontend (lyrics → slides rule)
 e2e/       end-to-end journey script (Playwright)
-plans/     brainstorm, spec and database design
+plans/     brainstorm, spec, database design, deployment plan and server runbook
 ```

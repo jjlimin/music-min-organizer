@@ -60,7 +60,7 @@ Team phones / admin laptop
 | Trust Caddy's forwarded client address (uvicorn `FORWARDED_ALLOW_IPS` in the production compose file) | Without it every visitor appears to come from Caddy, so the login limit would block everyone after one person's wrong guesses |
 | Production `.env` values: `COOKIE_SECURE=true`, `DOMAIN=...` | Login cookie only travels over HTTPS; Caddy knows which domain to get a certificate for |
 | `deploy.sh`: pull the latest `main`, rebuild, restart, remove old images | One command per update (see section 5) |
-| Runbook section with every server command | Nothing to remember by heart |
+| [Runbook](runbook.md) with every server command | Nothing to remember by heart |
 
 ### Later PR: database migrations (Alembic)
 
@@ -115,7 +115,7 @@ Also check the home router: no port forwarding that isn't needed, and UPnP off i
 
 ## 4. Server setup (admin and Claude together)
 
-Exact copy-paste commands go into the runbook in the code PR.
+Exact copy-paste commands are in the [runbook](runbook.md).
 
 1. **Create the Lightsail instance**
    - Platform: Linux/Unix, blueprint: OS only, **Ubuntu 24.04 LTS**
@@ -182,7 +182,7 @@ Same workflow as today, plus one deploy step:
 
 | # | Who | What | Status |
 |---|---|---|---|
-| 1 | Claude | PR: production compose, Caddy, forwarded client address, `deploy.sh`, runbook | Open |
+| 1 | Claude | PR: production compose, Caddy, forwarded client address, `deploy.sh`, runbook | Done (#44, #45) |
 | 2 | Admin | AWS account (done), Builder ID MFA (two devices), check Region; spend limit after upgrading to a paid plan | In progress |
 | 3 | Admin | Choose and set up a domain | Open |
 | 4 | Both | Create the instance, static IP, point DNS at it, firewall, snapshots, server setup | Open |
