@@ -1,177 +1,259 @@
 # Music Ministry Organizer
 
-A local web app for a worship team or music ministry. The admin builds the lineup for each event (mass, conference, worship night) from a reusable song library. The team then opens one share link on their phones to see lyrics, chord sheets and YouTube references.
+- A full-stack web app for a church worship team. 
+- The music director builds each event's song lineup from a shared song library. 
+- Singers and musicians open one link on their phones to see the lyrics, chord sheets and a  reference for each song. 
+- The app also exports PowerPoint lyric slides, a printable lyrics packet and a merged chord-sheet PDF.
 
-- **Song library:** typed lyrics, one chord sheet (PDF, PNG or JPG), and a default YouTube link per song. Deleting a song also removes it from every event lineup it was in.
-- **Events:** create one with just its details, then add songs on its page. Search the library or type a new title to add it on the spot; lyrics and chords can come later. Drag songs to reorder them. Each lineup item can have a label (Entrance, Offertory, Morning Worship…), a per-event YouTube version and a note. Events also have a playlist link, notes, and Draft/Final status.
-- **Duplicate:** copy last week's event to start the next one (from the Events list).
-- **Team link:** one read-only link with no accounts. Laid out for phones, with Lyrics/Chords tabs and Next/Previous buttons. Members get the same sidebar as the admin (Events, Songs, Settings) without anything that changes data.
-- **Exports:** PowerPoint lyric slides, a condensed lyrics packet to print (as few pages as possible), and one merged PDF of all chord sheets.
+It is **in production** on AWS, used by a real team since November 2026.
 
-Planning docs: [brainstorm](plans/brainstorm_music-ministry-organizer.md) · [spec](plans/project_spec.md) · [database design](plans/db_design.md) · iteration 1 (after user testing): [brainstorm](plans/iteration1/brainstorm_ux-redesign.md) · [spec](plans/iteration1/feature_spec_ux-redesign.md)
+**Stack:** Python · FastAPI · SQLModel/SQLite · React 19 · TypeScript · TanStack Query · Vite · Docker · Caddy · AWS Lightsail · pytest · Vitest · Playwright
 
-## Quick start with Docker (one command)
+---
 
-You only need [Docker Desktop](https://www.docker.com/products/docker-desktop/), running. You don't need Python or Node.
+## The problem
+
+Before this app, each week's chords, lyrics and YouTube links were scattered across group chats and sent again for every event. Slides were typed by hand, and the printouts used far more paper than needed. All of this led to some misunderstandings and overwhelming serivces. The team needed:
+
+- **One source of truth** for songs, reused across events instead of copied.
+- **Zero-friction access for volunteers.** No accounts and no app install, just a link that works on any phone due to the fact that most of them are non technical people.
+- **Print and projection output in one click,** from the same data.
+
+## Features
+
+| The admin can... | The team can (read-only link, no login)... |
+|---|---|
+| **Build a song library:** save each song's lyrics, upload its chord sheet (PDF, PNG or JPG) and attach a YouTube reference | **Browse events:** see upcoming events first and past ones below, with drafts clearly marked |
+| **Plan an event's lineup:** add songs, drag them into order, and label each slot (Entrance, Offertory…) with an optional note and a different YouTube version for that event | **Follow the lineup on a phone:** open each song's lyrics or chord sheet in tabs and step through with Next / Previous |
+| **Add a new song on the spot** from the lineup by typing its title, then fill in lyrics and chords later | **Watch the reference video** chosen for that event, or the song's default one |
+| **Duplicate last week's event** to start the next one in seconds | **Look up any song** in the library, without being able to change anything |
+| **Export in one click:** PowerPoint lyric slides, a compact lyrics packet to print, and one merged PDF of all chord sheets | |
+| **Share and protect access:** copy the team link, and replace it instantly if it leaks | |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Clients
+        A[Admin browser]
+        T[Team phones<br/>/t/&lt;token&gt;]
+    end
+
+    subgraph Lightsail["AWS Lightsail VM (Ubuntu, Docker Compose)"]
+        C[Caddy<br/>HTTPS :443, auto Let's Encrypt]
+        subgraph App["App container :8000 (not exposed)"]
+            F[FastAPI]
+            S[Built React SPA<br/>static files]
+            X[Export engines<br/>python-pptx · pypdf · img2pdf]
+        end
+        D[(SQLite<br/>data/app.db)]
+        U[/Uploads<br/>data/uploads/]
+    end
+
+    A -- HTTPS --> C
+    T -- HTTPS --> C
+    C --> F
+    F --> S
+    F --> X
+    F --> D
+    F --> U
+    Snap[Daily disk snapshots] -.-> Lightsail
+```
+
+**How a request flows:** 
+- Caddy terminates TLS and forwards to a single FastAPI process. 
+- That process serves the compiled React app and the JSON API (`/api/...`) from the same origin. 
+- Admin routes check a signed session cookie. Team routes check the token in the URL. 
+- Data lives in one SQLite file plus an uploads folder on the host disk, mounted into the container, so rebuilding or replacing the container never touches it.
+
+**Data model:**
+
+```mermaid
+flowchart LR
+    E["<b>event</b><br/>name · type · date · time<br/>location · notes · playlist_url<br/>status: draft / final"]
+    L["<b>lineup_item</b><br/>position · label<br/>youtube_url_override · note"]
+    S["<b>song</b><br/>title · author · lyrics<br/>youtube_url · chord sheet file"]
+    ST["<b>setting</b><br/>key / value<br/>(team link token)"]
+
+    E -- "1 to many<br/>(deleted with the event)" --> L
+    S -- "1 to many<br/>(reused across events)" --> L
+```
+
+`song` and `event` never contain each other: each `lineup_item` row links one song to one event, so a song is stored once and reused everywhere, and duplicating an event copies only its lineup rows. Full design with examples: [db_design.md](plans/db_design.md).
+
+### Code layout
+
+```
+backend/app/
+  main.py           app factory: routers, security headers, SPA serving
+  auth.py           admin login, signed cookie, login rate limiter
+  routers/          songs, events, team (read-only), exports
+  exports/          slides.py (PowerPoint), chords.py (merged PDF)
+  lyrics.py         lyrics → slide chunks (mirrors frontend/src/lyrics.ts)
+frontend/src/
+  pages/            admin screens
+  pages/team/       read-only team screens
+  api.ts            typed API client used through TanStack Query hooks
+shared/             test fixtures shared by the Python and TypeScript test suites
+e2e/journey.py      Playwright end-to-end script
+plans/              specs, database design, security review, deployment plan, runbook
+```
+
+---
+
+## Key design decisions
+
+### SQLite on one VM instead of Postgres or serverless
+- One team, a handful of admin writes per week, a few dozen readers. SQLite handles that with no separate database server, and a backup is a disk snapshot. 
+- Serverless hosting (Lambda, Cloud Run) was ruled out because its disk is wiped on every restart. That would have forced Postgres plus object storage for the chord sheets which are overkill at this point - might add it in the future.
+- **Trade-off:** one instance only, no horizontal scaling. Schema changes need migrations (Alembic is planned before the first table change). If the team ever needed more, moving to Postgres would be a contained change because all data access goes through SQLModel.
+
+### One process serves both the API and the frontend
+- In production, FastAPI serves the built React app as static files. Because everything comes from one origin, no CORS configuration is needed, the session cookie works without cross-site settings, and there is a single container to deploy and monitor. 
+- In development, Vite's dev server proxies `/api` to FastAPI, so hot reload still works.
+
+### No accounts for the team: an unguessable share link
+- The team members are non technical people. Accounts and passwords would mean nobody opens the app. Instead there is one read-only link containing a random 32-byte token. 
+- The admin can rotate the token, which instantly kills the old link if needed.
+- **Trade-off:** anyone holding the link can read the lineup. That was acceptable because the data is song lyrics and schedules, and the link can be rotated. The risk is written down in the [security review](plans/security_review.md).
+
+### One admin password with a signed session cookie
+- There is a single admin, so a full user system would have been unused complexity. 
+- Login checks the password from `.env` with a constant-time comparison. On success the app sets a signed `httpOnly`, `SameSite=Lax` cookie, marked `Secure` in production (via `itsdangerous`).
+- Hardening: the app refuses to start with a missing, short or example password or secret. Failed logins are rate-limited per client IP (5 attempts per 15 minutes), which is why Caddy's forwarded client address is trusted. 
+- API docs are off in production, and security headers are set on every response.
+
+### Exports: generate files on the server, print through the browser
+- **Slides** (`python-pptx`): the font size is picked from the longest stanza, so every slide stays readable on the projector.
+- **Chord packet** (`pypdf`, `img2pdf`, `Pillow`): merges PDFs and images in lineup order into one PDF. Images are converted to RGB first because img2pdf rejects alpha channels.
+- **Lyrics packet:** a print-optimised web page (print CSS, 1–3 columns, stanzas never split) instead of a server-generated PDF. The browser's "Save as PDF" already does high-quality layout, so no PDF layout engine was needed.
+
+### Caddy in front of the app, Lightsail over EC2
+- Caddy obtains and renews Let's Encrypt certificates automatically from a few lines of config, and it is the only thing listening publicly. 
+- The app's port is not exposed, and the firewall allows only 22, 80 and 443. 
+- Lightsail was chosen over EC2 due to the simplicity and small scale of the app, fixed monthly price, a simple firewall and one-click snapshots, with a migration path to EC2 through snapshot export if needed in the future. 
+- Deploying is one command (`deploy.sh`: pull, rebuild, restart, prune).
+
+---
+
+## How it was built
+
+The project followed a lightweight product process. Each step is documented in [`plans/`](plans/):
+
+1. **Discovery:** [brainstorm](plans/brainstorm_music-ministry-organizer.md) with the music director about how they actually prepare an event.
+2. **Specification:** [project spec](plans/project_spec.md) with scope, out-of-scope items and the technical design, plus a [database design](plans/db_design.md).
+3. **v1 build,** then **user testing** with the team.
+4. **Iteration 1:** testing showed that creating an event took too many and overwhelming steps. A [UX redesign spec](plans/iteration1/feature_spec_ux-redesign.md) simplified it: events start with just their details, songs can be created inline from the lineup, and editing happens in popups.
+5. **Security review** before going online: [11 risks ranked by severity](plans/security_review.md), each fixed or consciously accepted.
+6. **Deployment:** a [deployment plan](plans/deployment.md) explaining the hosting choices, and a copy-paste [runbook](plans/runbook.md) for setup, deploys and restoring from a snapshot.
+
+Every change went through a branch and a pull request.
+
+## Testing
+
+| Layer | Tool | What it covers |
+|---|---|---|
+| Backend | pytest | API routes, auth and rate limiting, security headers, event duplication, slide and chord-PDF generation, lyrics chunking |
+| Frontend | Vitest | Lyrics chunking (against the shared fixtures) and lineup logic |
+| End to end | Playwright | The full real-browser journey below, against the built app or the Docker image |
+
+The end-to-end journey creates songs with chord sheets, builds a lineup (including songs created inline), drags to reorder, duplicates the event, walks the lineup on a phone-size screen through the team link, then downloads and checks every export. Any native browser popup fails the run. Afterwards it checks the database, the uploads folder and every downloaded file.
+
+---
+
+## Running it locally
+
+### With Docker (one command)
+
+Requires [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
 ```bash
 git clone https://github.com/jjlimin/music-min-organizer.git
 cd music-min-organizer
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-# edit .env: set ADMIN_PASSWORD and SESSION_SECRET
-
+# edit .env: set ADMIN_PASSWORD (12+ chars) and SESSION_SECRET (32+ chars)
 docker compose up --build -d
 ```
 
-Open http://localhost:8000 and log in.
+Open http://localhost:8000 and log in. Data is kept in `./data` on your machine. Stop the app with `docker compose down`.
 
-| Task | Command |
-|---|---|
-| Start, or rebuild after pulling new code | `docker compose up --build -d` |
-| Stop | `docker compose down` |
-| See logs | `docker compose logs -f` |
-| Check it's healthy | `docker compose ps` |
+To open the team link from a phone on the same Wi-Fi, add your computer's LAN address to `.env` (`LAN_ADDRESSES=192.168.x.x`). Settings will then show a phone-friendly link.
 
-- **Your data stays on your computer** in `./data`, which is mounted into the container. Stopping, rebuilding or deleting the container doesn't touch it.
-- **Phones:** inside Docker, the app can't detect your computer's Wi-Fi address. Find it with `ipconfig` (the IPv4 Address) and add `LAN_ADDRESSES=192.168.x.x` to `.env`, then run `docker compose up -d`. Settings will then show the phone link. Docker Desktop already accepts connections from your network on the port.
-- **Different port:** if port 8000 is taken, set `PORT=8080` in `.env`.
-- The container restarts on its own after a reboot, as long as Docker Desktop is running.
+### Without Docker (development)
 
-The rest of this README covers running without Docker, for development.
+Requires Python 3.12 and Node.js 22. Commands below are run from the repo root; on macOS/Linux replace `.venv/Scripts/` with `.venv/bin/`.
 
-## Requirements (without Docker)
-
-- Python 3.12
-- Node.js 22 (with npm)
-
-## Setup (once)
+**Setup (once):**
 
 ```bash
 git clone https://github.com/jjlimin/music-min-organizer.git
 cd music-min-organizer
 
-# Backend
 python -m venv backend/.venv
-backend/.venv/Scripts/pip install -r backend/requirements-dev.txt     # Windows
-# backend/.venv/bin/pip install -r backend/requirements-dev.txt       # macOS / Linux
+backend/.venv/Scripts/pip install -r backend/requirements-dev.txt
+(cd frontend && npm ci)
 
-# Frontend
-cd frontend
-npm ci
-npm run build
-cd ..
-
-# Settings: copy the example and set your own password
-cp .env.example .env        # Windows PowerShell: Copy-Item .env.example .env
+cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
+# edit .env: set ADMIN_PASSWORD (12+ chars) and SESSION_SECRET (32+ chars)
+# generate a secret with: python -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Edit `.env`:
-
-- `ADMIN_PASSWORD`: the password for the admin login page. At least 12 characters.
-- `SESSION_SECRET`: a random string of at least 32 characters. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Changing it logs everyone out.
-
-The app refuses to start if either one is missing, too short, or still the example value. After 5 wrong passwords within 15 minutes, logins from that address are blocked for up to 15 minutes.
-
-Optional: `COOKIE_SECURE=true` once the app is served over HTTPS, and `API_DOCS=true` to see the interactive API docs at `/docs` while developing.
-
-## Run it
-
-Use one command after `npm run build`. FastAPI serves both the app and the API:
+**Run with live reload** (two terminals):
 
 ```bash
-cd backend
-.venv/Scripts/python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000
+# terminal 1: API on :8000
+(cd backend && .venv/Scripts/python -m uvicorn app.main:create_app --factory --port 8000)
+
+# terminal 2: React dev server on :5173, forwards /api to :8000
+(cd frontend && npm run dev)
 ```
 
-Open http://localhost:8000 and log in with your `ADMIN_PASSWORD`.
+Open http://localhost:5173. Restart the API after changing backend code.
 
-`--host 0.0.0.0` lets phones on the same Wi-Fi reach the app. The first time, Windows may ask whether to allow Python through the firewall; allow it on **private** networks. Leave `--host 0.0.0.0` out if only this computer should use the app.
-
-### Development mode (live reload of the frontend)
-
-Run these in two terminals:
+**Or run it as one process,** the same way production does (FastAPI serves the built frontend):
 
 ```bash
-# 1) API on :8000
-cd backend
-.venv/Scripts/python -m uvicorn app.main:create_app --factory --port 8000
-
-# 2) React dev server on :5173 (forwards /api to :8000)
-cd frontend
-npm run dev
+(cd frontend && npm run build)
+(cd backend && .venv/Scripts/python -m uvicorn app.main:create_app --factory --host 0.0.0.0 --port 8000)
 ```
 
-Open http://localhost:5173. After changing backend code, restart the API.
+Open http://localhost:8000. `--host 0.0.0.0` lets phones on the same Wi-Fi reach it; leave it out to keep the app on this computer only.
 
-## Sharing with the team
+### Running the tests
 
-1. Go to **Settings** and copy the **team link**.
-2. Phones can't open `localhost`. While you run the app on your computer, Settings also lists your computer's Wi-Fi addresses (for example `http://192.168.1.20:8000/t/…`). Send that address to the group chat. Phones must be on the same Wi-Fi.
-3. **Make a new link…** replaces the link. Use it if the link leaks. The old link stops working right away.
-
-Reaching phones outside your Wi-Fi needs hosting, which this prototype doesn't include yet.
-
-## Printing
-
-On an event page, in the **Print & export** panel on the right (on a phone or narrow window, tap the **Print & export** button at the top):
-
-- **Download PowerPoint:** a title slide per song, then one slide per stanza. A blank line in the lyrics starts a new slide. In the song editor you can also split or join slides from the preview.
-- **Print lyrics:** a condensed packet for singers. Choose 1–3 columns and the font size, then print or "Save as PDF".
-- **Download chord packet:** all chord sheets in lineup order, in one PDF. If some songs have no chord sheet, the app lists them first.
-
-## Your data
-
-Everything lives in `data/`, which git ignores:
-
-- `data/app.db`: songs, events and lineups (SQLite)
-- `data/uploads/`: uploaded chord sheets
-
-To back up, stop the app and copy the whole `data/` folder. To restore, put the folder back.
-
-## Tests
+Tests run on your machine, not in Docker: the image only contains what the app needs to run. Do the **Without Docker** setup above first (even if you run the app with Docker), then:
 
 ```bash
-# Backend unit/API tests
-cd backend && .venv/Scripts/python -m pytest -q
+(cd backend && .venv/Scripts/python -m pytest -q)        # backend
+(cd frontend && npm test)                                 # frontend
 
-# Frontend unit tests
-cd frontend && npm test
-
-# End-to-end journey through the real UI (uses a throwaway data folder)
+# end to end (uses a throwaway data folder)
 backend/.venv/Scripts/python -m playwright install chromium   # once
-cd frontend && npm run build && cd ..
+(cd frontend && npm run build)
 backend/.venv/Scripts/python e2e/journey.py
 ```
 
-The journey script follows the main flow:
-
-1. Create 9 songs with chord sheets on the song page.
-2. Create a mass from the **+ New event** popup. Add 10 songs with the **Add song** popup: 8 from the library and 2 typed in as new songs. Drag one song up. Then open the two new songs from the lineup and add their lyrics and chord sheets.
-3. Duplicate the mass from the Events list and swap a song in its edit popup.
-4. Walk the lineup on a phone-size screen through the team link.
-5. Download the slides and the chord packet, and print the lyrics packet.
-6. Save desktop and phone screenshots of the event page and the add-song popup.
-
-Any browser popup (alert, confirm or prompt) fails the run, since the app should only use its own. It then checks the database, the uploads folder and every downloaded file.
-
-To run the same journey against the Docker image, start a container on an empty, throwaway data folder with the test password. Then point the script at it:
+The end-to-end script starts its own server on a temporary data folder, so your real `data/` is never touched. To run it against the Docker image instead, start a container on an empty folder with the test password, then point the script at it:
 
 ```bash
 mkdir /tmp/mmo-e2e-data
-docker run -d --name mmo-e2e -p 8765:8000 -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=e2e-session-secret-0123456789abcdef \
+docker build -t music-min-organizer .
+docker run -d --name mmo-e2e -p 8765:8000 \
+  -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=e2e-session-secret-0123456789abcdef \
   -v /tmp/mmo-e2e-data:/app/data music-min-organizer
 backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir /tmp/mmo-e2e-data
 docker rm -f mmo-e2e
 ```
 
-## Project layout
+### Your data
 
-```
-Dockerfile, docker-compose.yml   one-command run (see Quick start)
-docker-compose.prod.yml, Caddyfile, deploy.sh   production server with HTTPS (see plans/runbook.md)
-backend/   FastAPI + SQLModel (SQLite); app/routers/*, app/exports/{slides,chords}.py, tests/
-frontend/  React + TypeScript (Vite); src/pages/* (admin), src/pages/team/* (team view)
-shared/    test fixtures used by both backend and frontend (lyrics → slides rule)
-e2e/       end-to-end journey script (Playwright)
-plans/     brainstorm, spec, database design, deployment plan and server runbook
-```
+Everything lives in `data/` (git-ignored): `app.db` for songs, events and lineups, and `uploads/` for chord sheets. To back up, stop the app and copy the folder. In production, daily disk snapshots cover it (see the [runbook](plans/runbook.md)).
+
+---
+
+## Roadmap
+
+- Alembic database migrations (needed before the first schema change)
+- Optimistic concurrency so two admins editing at once can't overwrite each other
