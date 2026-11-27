@@ -27,7 +27,7 @@ Steps (plans/project_spec.md 6.2, updated for plans/iteration1/feature_spec_ux-r
     chord sheet and YouTube link on the song page.
  3. Duplicate the event from the home screen; swap one song in its edit popup.
  4. Open the team link at phone size with no login; walk the lineup with Next.
- 5. Download the PowerPoint and chord packet from the side panel; print the lyrics packet.
+ 5. Download the PowerPoint and chord packet from the side panel (the team downloads the chord packet in step 4); print the lyrics packet.
  6. Take desktop and phone screenshots of the event page and the add-song popup.
 Any native browser popup (alert / confirm / prompt) fails the run.
 Then checks the database, uploads folder and every downloaded file.
@@ -356,6 +356,12 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         expect(t.get_by_test_id("team-upcoming").locator("li")).to_have_count(2)
         expect(t.get_by_test_id("team-upcoming").locator(".badge.draft")).to_have_count(2)
         t.get_by_test_id("team-upcoming").locator(f"a[href$='/events/{mass_id}']").click()
+        expect(t.get_by_test_id("team-lineup").locator("li")).to_have_count(10)
+        assert t.evaluate("document.documentElement.scrollWidth") <= 390, "horizontal scroll on team event page"
+        with t.expect_download() as d:
+            t.get_by_test_id("chord-packet").click()  # all songs have chords: downloads directly
+        team_chords_path = downloads / ("team_" + d.value.suggested_filename)
+        d.value.save_as(team_chords_path)
         t.get_by_test_id("team-lineup").locator("li a").first.click()
         for i, song in enumerate(order):
             expect(t.locator("h1")).to_have_text(song["title"])
@@ -432,6 +438,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
     uploads = list((data_dir / "uploads").iterdir())
     slides = len(Presentation(pptx_path).slides)
     chord_pages = len(PdfReader(chords_path).pages)
+    team_chord_pages = len(PdfReader(team_chords_path).pages)
     lyric_pages = len(PdfReader(lyrics_path).pages)
     expected_slides = sum(1 + chunks(s["lyrics"]) for s in order)
     expected_chord_pages = sum(s["pages"] for s in order)
@@ -449,6 +456,7 @@ def run_journey(base: str, data_dir: Path, files_dir: Path, downloads: Path) -> 
         ("11 chord files in uploads", len(uploads) == 11, len(uploads)),
         (f"PowerPoint has {expected_slides} slides", slides == expected_slides, slides),
         (f"chord packet has {expected_chord_pages} pages", chord_pages == expected_chord_pages, chord_pages),
+        (f"team chord packet has {expected_chord_pages} pages", team_chord_pages == expected_chord_pages, team_chord_pages),
         ("lyrics packet is 3 pages or fewer", lyric_pages <= 3, lyric_pages),
     ]
     failed = False

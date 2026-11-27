@@ -10,6 +10,7 @@ from sqlmodel import Session, select
 from ..db import get_session
 from ..models import Event, Setting, Song
 from ..schemas import EventOut, EventSummary, event_out, event_summaries
+from .exports import chord_check, chord_packet_response
 from .songs import SongOut, chord_file_response, get_song, list_songs
 
 TOKEN_KEY = "team_token"
@@ -95,6 +96,17 @@ def team_event(event_id: int, session: Session = Depends(get_session)):
     if event is None:
         raise HTTPException(status_code=404, detail="Event not found")
     return event_out(session, event)
+
+
+@team_router.get("/events/{event_id}/chords/check")
+def team_check_chords(event_id: int, session: Session = Depends(get_session)):
+    return chord_check(session, event_id)
+
+
+@team_router.get("/events/{event_id}/chords.pdf")
+def team_export_chords(event_id: int, request: Request, session: Session = Depends(get_session)):
+    """Same chord packet the admin downloads: only chord sheets members can already open one by one."""
+    return chord_packet_response(session, event_id, request)
 
 
 @team_router.get("/songs", response_model=list[SongOut])

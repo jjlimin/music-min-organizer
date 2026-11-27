@@ -104,3 +104,40 @@ def test_team_song_library(admin, client):
     assert r.status_code == 200 and r.json()["lyrics"] == song["lyrics"]
     assert client.get(f"/api/team/{token}/songs/999").status_code == 404
     assert client.get("/api/team/wrong-token/songs").status_code == 404
+
+
+def test_team_chord_packet(admin, client):
+    token = token_of(admin)
+    with_chords = make_song(admin, title="Has chords")
+    without = make_song(admin, title="No chords")
+    upload(admin, with_chords["id"], png_bytes(), "c.png", "image/png")
+    event = make_event(admin, name="Sunday Mass", date="2026-11-29")
+    put_lineup(admin, event["id"], [
+        {"song_id": with_chords["id"], "label": "Entrance"},
+        {"song_id": without["id"], "label": "Communion"},
+    ])
+    base = f"/api/team/{token}/events/{event['id']}"
+
+    check = client.get(f"{base}/chords/check").json()
+    assert [x["title"] for x in check["included"]] == ["Has chords"]
+    assert check["missing"] == [{"position": 2, "label": "Communion", "title": "No chords"}]
+
+    r = client.get(f"{base}/chords.pdf")
+    assert r.status_code == 200
+    assert r.headers["content-type"] == "application/pdf"
+    assert 'filename="2026-11-29_Sunday-Mass_chords.pdf"' in r.headers["content-disposition"]
+    assert r.content.startswith(b"%PDF")
+
+
+def test_team_chord_packet_errors(admin, client):
+    token = token_of(admin)
+    song = make_song(admin)
+    event = make_event(admin)
+    put_lineup(admin, event["id"], [{"song_id": song["id"]}])
+
+    r = client.get(f"/api/team/{token}/events/{event['id']}/chords.pdf")
+    assert r.status_code == 400 and "chord sheet" in r.json()["detail"]
+    assert client.get(f"/api/team/{token}/events/99999/chords.pdf").status_code == 404
+    assert client.get(f"/api/team/{token}/events/99999/chords/check").status_code == 404
+    assert client.get(f"/api/team/bad/events/{event['id']}/chords.pdf").status_code == 404
+    assert client.get(f"/api/team/bad/events/{event['id']}/chords/check").status_code == 404

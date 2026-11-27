@@ -54,15 +54,15 @@ def _chord_plan(session: Session, event_id: int):
     return included, missing
 
 
-@router.get("/chords/check")
-def check_chords(event_id: int, session: Session = Depends(get_session)):
+def chord_check(session: Session, event_id: int) -> dict:
+    """Which lineup songs the chord packet will include and which it leaves out (no chord sheet)."""
     get_event_or_404(session, event_id)
     included, missing = _chord_plan(session, event_id)
     return {"included": [e for e, _ in included], "missing": [e for e, _ in missing]}
 
 
-@router.get("/chords.pdf")
-def export_chords(event_id: int, request: Request, session: Session = Depends(get_session)):
+def chord_packet_response(session: Session, event_id: int, request: Request) -> Response:
+    """The event's chord packet PDF as a download (shared by the admin and team routes)."""
     event = get_event_or_404(session, event_id)
     included, _ = _chord_plan(session, event_id)
     if not included:
@@ -70,3 +70,13 @@ def export_chords(event_id: int, request: Request, session: Session = Depends(ge
     uploads = request.app.state.settings.uploads_dir
     files = [(stored_file_path(uploads, song.chord_file_path), song.chord_file_mime) for _, song in included]
     return download(build_chord_packet(files), "application/pdf", export_filename(event, "chords.pdf"))
+
+
+@router.get("/chords/check")
+def check_chords(event_id: int, session: Session = Depends(get_session)):
+    return chord_check(session, event_id)
+
+
+@router.get("/chords.pdf")
+def export_chords(event_id: int, request: Request, session: Session = Depends(get_session)):
+    return chord_packet_response(session, event_id, request)
