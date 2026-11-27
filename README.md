@@ -7,7 +7,11 @@
 
 It is **in production** on AWS, used by a real team since November 2026.
 
-**Stack:** Python · FastAPI · SQLModel/SQLite · React 19 · TypeScript · TanStack Query · Vite · Docker · Caddy · AWS Lightsail · pytest · Vitest · Playwright
+## Tech stack
+
+[![Tech stack](https://skillicons.dev/icons?i=py,fastapi,sqlite,react,ts,vite,vitest,docker,aws,ubuntu,github)](https://skillicons.dev)
+
+Also: SQLModel · TanStack Query · dnd-kit · Caddy · pytest · Playwright
 
 ---
 
