@@ -11,13 +11,13 @@ type Props = {
   itemHref: (item: LineupItem) => string
   /** Admin only: controls at the top right of the details section (e.g. an Edit button). */
   detailsAction?: ReactNode
-  /** Admin only: controls at the top right of the lineup section. */
+  /** Controls at the top right of the lineup section (admin: add song; team: chord packet). */
   lineupAction?: ReactNode
   /** Admin only: a control at the end of each lineup row (e.g. its Edit button). */
   itemAction?: (index: number) => ReactNode
   /** Admin only: makes rows draggable; called with the old and new position after a drop. */
   onReorder?: (from: number, to: number) => void
-  /** Admin only: shown under the lineup heading (e.g. a failed save). */
+  /** Shown under the lineup heading (e.g. a failed save, chord packet warning). */
   lineupMessage?: ReactNode
   listTestId?: string
 }
