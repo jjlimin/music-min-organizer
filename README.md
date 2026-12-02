@@ -15,6 +15,8 @@ Also: SQLModel · TanStack Query · dnd-kit · Caddy · pytest · Playwright
 
 ---
 
+<img width="1838" height="874" alt="Group 1" src="https://github.com/user-attachments/assets/0c2c65d3-b9cf-416d-8e60-36cfdde4828c" />
+
 ## The problem
 
 Before this app, each week's chords, lyrics and YouTube links were scattered across group chats and sent again for every event. Slides were typed by hand, and the printouts used far more paper than needed. All of this led to some misunderstandings and overwhelming serivces. The team needed:
