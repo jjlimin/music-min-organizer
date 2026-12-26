@@ -16,6 +16,8 @@ concurrency:
 permissions:
   contents: read
 
+# Runner pinned (not ubuntu-latest): Playwright 1.58 cannot install Chromium on Ubuntu 26.04,
+# and a pinned image keeps runs reproducible when GitHub moves "latest".
 env:
   PYTHON_VERSION: "3.12" # same as the Dockerfile
   NODE_VERSION: "22" # same as the Dockerfile
@@ -23,7 +25,7 @@ env:
 jobs:
   backend:
     name: Backend tests (pytest)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -40,7 +42,7 @@ jobs:
 
   frontend:
     name: Frontend lint, tests and build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     defaults:
       run:
@@ -63,7 +65,7 @@ jobs:
 
   e2e:
     name: End-to-end journey (Playwright)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
       # journey.py keeps its screenshots and downloads in a temp folder; point it here so
@@ -105,7 +107,7 @@ jobs:
 
   docker:
     name: Docker image builds
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
