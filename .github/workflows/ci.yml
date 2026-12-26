@@ -1,0 +1,121 @@
+# CI: runs every check on each pull request and on every push to main.
+# A pull request should only be merged when all four jobs are green.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" button in the Actions tab
+
+# A new push to the same branch cancels the run that is still going for the old commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# Runner pinned (not ubuntu-latest): Playwright 1.58 cannot install Chromium on Ubuntu 26.04,
+# and a pinned image keeps runs reproducible when GitHub moves "latest".
+env:
+  PYTHON_VERSION: "3.12" # same as the Dockerfile
+  NODE_VERSION: "22" # same as the Dockerfile
+
+jobs:
+  backend:
+    name: Backend tests (pytest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Install dependencies
+        run: pip install -r backend/requirements-dev.txt
+      - name: Run pytest
+        working-directory: backend
+        run: python -m pytest -v
+
+  frontend:
+    name: Frontend lint, tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Lint (oxlint)
+        run: npm run lint
+      - name: Unit tests (vitest)
+        run: npm test
+      - name: Type-check and build
+        run: npm run build
+
+  e2e:
+    name: End-to-end journey (Playwright)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # journey.py keeps its screenshots and downloads in a temp folder; point it here so
+      # they can be uploaded as an artifact.
+      TMPDIR: ${{ github.workspace }}/e2e-output
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+      - name: Build the frontend
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+      - name: Install Python dependencies and Chromium
+        run: |
+          pip install -r backend/requirements-dev.txt
+          python -m playwright install --with-deps chromium
+      - name: Run the journey
+        run: |
+          mkdir -p "$TMPDIR"
+          python e2e/journey.py
+      - name: Upload screenshots and downloaded files
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-output
+          path: e2e-output/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker image builds
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - name: Build the image (not pushed)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
