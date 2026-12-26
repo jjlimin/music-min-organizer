@@ -165,6 +165,17 @@ Every change went through a branch and a pull request.
 
 The end-to-end journey creates songs with chord sheets, builds a lineup (including songs created inline), drags to reorder, duplicates the event, walks the lineup on a phone-size screen through the team link, then downloads and checks every export. Any native browser popup fails the run. Afterwards it checks the database, the uploads folder and every downloaded file.
 
+### Continuous integration
+
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`, as four parallel jobs on a clean Ubuntu runner:
+
+| Job | What it runs |
+|---|---|
+| Backend | `pytest` |
+| Frontend | `oxlint`, `vitest`, then `tsc -b && vite build` |
+| End to end | builds the frontend, then runs the Playwright journey in headless Chromium; screenshots and downloaded files are kept as a run artifact |
+| Docker | builds the production image (not pushed) |
+
 ---
 
 ## Running it locally
