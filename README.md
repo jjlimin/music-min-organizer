@@ -110,7 +110,8 @@ frontend/src/
   *.test.ts         Vitest unit tests for pure logic, run in Node
   **/*.test.tsx     component tests with React Testing Library, run in jsdom
   test/             component test helpers: setup (matchers, cleanup, <dialog> stand-in),
-                    a fake backend for fetch, data builders, render with React Query + router
+                    a fake backend for fetch, data builders, render with React Query + router,
+                    the team routes, and a way to change the page address
 e2e/
   tests/            Playwright tests, one file per user flow (pytest-playwright)
   pages/            page objects: each screen's selectors and actions in one place
@@ -177,7 +178,7 @@ The tests follow the test pyramid: many fast unit tests, a solid layer of integr
 |---|---|---|---|
 | Unit | pytest | `backend/tests/unit/` | Lyrics chunking, slide font size, secret checks at startup, the login limiter |
 | Unit | Vitest | `frontend/src/*.test.ts` | Lyrics chunking (same shared fixtures as Python), slide editing, song search ranking |
-| Component | Vitest + React Testing Library | `frontend/src/**/*.test.tsx` | Components rendered in jsdom and used the way a person would (by role and label): the modal's Esc, backdrop and discard-changes rules, the confirm dialog's busy and error states, copy with a blocked clipboard, song search by keyboard, login, the song editor (create, edit, chord upload and removal, delete, editing a song from an event's lineup) and the add-song / edit-row lineup modals. A small fake backend (`src/test/fakeApi.ts`) answers `fetch`, and tests check the exact requests sent |
+| Component | Vitest + React Testing Library | `frontend/src/**/*.test.tsx` | Every page and shared component, rendered in jsdom and used the way a person would (by role and label): the admin pages (events list, event page with exports, chord packet and keyboard reordering, song library and editor, settings, print packet), the login and admin layout, and every team page. A small fake backend (`src/test/fakeApi.ts`) answers `fetch`, and tests check the exact requests sent |
 | Integration | pytest | `backend/tests/integration/` | Every API route through HTTP on a real database: auth and rate limiting, security headers, songs and uploads, events and lineups, duplication, PowerPoint and chord-PDF exports, the team link |
 | End to end | Playwright | `e2e/tests/` | Real browser flows against the built app or the Docker image |
 
@@ -205,7 +206,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 | End to end | builds the frontend, then runs the Playwright suite in headless Chromium; screenshots, downloads and traces of failing tests are kept as a run artifact |
 | Docker | builds the production image (not pushed) |
 
-Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now: the pure logic, the shared building blocks, the song editor and the lineup modals are tested (about half of the frontend), while the events, settings, print and team pages are not yet.
+Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now (about 92% of lines). Left to the end-to-end suite on purpose: the route table in `App.tsx`, and the modal's Tab focus trap, which needs real layout.
 
 Run the same checks locally:
 
