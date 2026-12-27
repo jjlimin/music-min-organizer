@@ -9,6 +9,8 @@ import { afterEach, vi } from 'vitest'
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.restoreAllMocks() // undo vi.spyOn, e.g. on window.print
+  localStorage.clear() // the sidebar and print page remember choices there
 })
 
 // jsdom has no <dialog> behaviour yet. Our Modal calls showModal(), so give jsdom a minimal

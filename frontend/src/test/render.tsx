@@ -12,20 +12,17 @@ function CurrentLocation() {
 }
 
 /**
- * Renders a component the way main.tsx does (React Query + router), but in memory.
- * `route` is the path pattern the element is mounted on, `url` the address the test opens.
+ * Renders `<Route>` elements the way main.tsx does (React Query + router), but in memory,
+ * opened at `url`. Use it for layouts with nested routes; most tests use renderWithProviders.
  */
-export function renderWithProviders(
-  element: ReactNode,
-  { route = '/', url = '/' }: { route?: string; url?: string } = {},
-) {
+export function renderRoutes(routes: ReactNode, url = '/') {
   // No retries: a failing request should show its error at once instead of retrying.
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const result = render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[url]}>
         <Routes>
-          <Route path={route} element={element} />
+          {routes}
           <Route path="*" element={null} />
         </Routes>
         <CurrentLocation />
@@ -33,4 +30,15 @@ export function renderWithProviders(
     </QueryClientProvider>,
   )
   return { ...result, queryClient }
+}
+
+/**
+ * Renders one component mounted on the path pattern `route` (e.g. "/admin/songs/:id"),
+ * opened at `url` (e.g. "/admin/songs/5").
+ */
+export function renderWithProviders(
+  element: ReactNode,
+  { route = '/', url = '/' }: { route?: string; url?: string } = {},
+) {
+  return renderRoutes(<Route path={route} element={element} />, url)
 }
