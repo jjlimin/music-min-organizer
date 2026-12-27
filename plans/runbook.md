@@ -145,13 +145,13 @@ chmod 600 .env
 
 ### 8. First start
 
-Only after step 3's `nslookup` shows `<static-ip>`:
+Only after step 3's `nslookup` shows `<static-ip>`, and after the CD pipeline has built the latest `main` once (Part C):
 
 ```bash
-docker compose -f docker-compose.prod.yml up --build -d
+./deploy.sh
 ```
 
-The first build takes a few minutes. Then watch Caddy get the certificate (look for `certificate obtained successfully`, then press **Ctrl+C** to stop watching; the app keeps running):
+Then watch Caddy get the certificate (look for `certificate obtained successfully`, then press **Ctrl+C** to stop watching; the app keeps running):
 
 ```bash
 docker compose -f docker-compose.prod.yml logs -f caddy
@@ -177,7 +177,8 @@ cd ~/music-min-organizer
 
 | Task | Command |
 |---|---|
-| Deploy the latest `main` | `./deploy.sh` |
+| Deploy the latest `main` by hand | `./deploy.sh` |
+| Which commit is live? | `./deploy.sh current` |
 | Is it running? | `docker compose -f docker-compose.prod.yml ps` |
 | App logs (Ctrl+C to stop watching) | `docker compose -f docker-compose.prod.yml logs -f app` |
 | Caddy logs (HTTPS, certificates) | `docker compose -f docker-compose.prod.yml logs -f caddy` |
@@ -186,14 +187,14 @@ cd ~/music-min-organizer
 
 ### Update the app
 
+The CD pipeline does this; nothing needs SSH.
+
 1. Build the feature locally and merge it to `main` (branch → PR → tests → merge).
-2. Deploy when nobody is in the middle of a service:
+2. CI runs on `main`. When it's green, the **CD** workflow builds the image and then waits.
+3. When nobody is in the middle of a service: GitHub → **Actions** → the waiting **CD** run → **Review deployments** → tick `production` → **Approve and deploy**.
+4. The run deploys, then checks that `https://<your-domain>/api/health` reports the new commit. Green means live. Red means it failed and rolled back on its own (the run summary says to which commit).
 
-```bash
-./deploy.sh
-```
-
-It pulls `main`, rebuilds, restarts (a few seconds of downtime) and removes old images. If the build fails, it stops and the running app stays as it was.
+By hand on the server, `./deploy.sh` does the same for the latest `main`, as long as CD has built that commit's image.
 
 ### Before a risky update: manual snapshot
 
@@ -201,17 +202,83 @@ Lightsail console → instance → **Snapshots** → **Create snapshot**. Always
 
 ### Roll back
 
-**Code problem** (about 2 minutes). Find the last good commit and deploy it:
+**Code problem** (under a minute, nothing is rebuilt). Find the last good commit (GitHub → **Commits**, or `git log --oneline -10`), then either:
 
-```bash
-git log --oneline -10
-./deploy.sh <commit>
-```
+- GitHub → **Actions** → **CD** → **Run workflow**, enter the commit, run, then approve it like any deploy; or
+- on the server: `./deploy.sh <commit>`
 
-When the fix is merged to `main`, `./deploy.sh` (no commit) goes back to the latest.
+When the fix is merged to `main`, the next CD run deploys it as usual.
 
 **Data problem:** Lightsail console → **Snapshots** → pick last night's snapshot → **Create new instance**. When it's running, **Networking** → move the static IP to the new instance (the domain then points to it), check the site, and delete the old instance. Changes made since that snapshot are lost.
 
 ### Monthly: test a snapshot restore
 
 Create a new instance from the latest snapshot, connect to it, and run `docker compose -f ~/music-min-organizer/docker-compose.prod.yml ps`: both services should be running. Then delete the test instance (it costs money while it exists). Don't move the static IP for this test.
+
+---
+
+## Part C: Set up the CD pipeline (once)
+
+The pipeline (`.github/workflows/cd.yml`) logs in to the server with its own SSH key. That key is locked: the server runs `deploy.sh --ssh` for it whatever it asks, and `deploy.sh` only accepts `current` or `deploy <full commit SHA>`. Even if the key leaked, it couldn't open a shell.
+
+Steps C1–C3 can be done before the pipeline's pull request is merged; C4 after.
+
+### C1. Create the pipeline's SSH key (on your own computer)
+
+In PowerShell:
+
+```
+ssh-keygen -t ed25519 -f $HOME\cd_deploy_key -N '""' -C "github-actions-cd"
+Get-Content $HOME\cd_deploy_key.pub
+```
+
+Copy the printed `ssh-ed25519 ...` line. On the server (**Connect using SSH**), add it with the lock in front, replacing `<public key line>`:
+
+```bash
+echo "restrict,command=\"$HOME/music-min-organizer/deploy.sh --ssh\" <public key line>" >> ~/.ssh/authorized_keys
+tail -n 1 ~/.ssh/authorized_keys   # one line: restrict,command="/home/ubuntu/...deploy.sh --ssh" ssh-ed25519 ...
+```
+
+### C2. Get the server's host key (on the server)
+
+So the pipeline can tell the real server from an impostor. Replace `<static-ip>`:
+
+```bash
+echo "<static-ip> $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)"
+```
+
+Copy the printed line.
+
+### C3. Create the `production` environment (GitHub)
+
+Repo → **Settings** → **Environments** → **New environment** → name `production`:
+
+- **Required reviewers:** tick it, add yourself. Leave **Prevent self-review** unticked (you are the only reviewer). **Save protection rules.**
+- **Deployment branches and tags:** **Selected branches and tags** → add `main`.
+- **Environment secrets** → **Add environment secret**:
+  - `DEPLOY_SSH_KEY`: the whole private key. In PowerShell: `Get-Content $HOME\cd_deploy_key -Raw | Set-Clipboard`, then paste.
+- **Environment variables** → **Add environment variable**:
+  - `DEPLOY_HOST`: `<static-ip>`
+  - `DEPLOY_SSH_USER`: `ubuntu`
+  - `DEPLOY_KNOWN_HOSTS`: the line from C2
+  - `APP_URL`: `https://<your-domain>` (no `/` at the end)
+
+Then delete the key files from your computer; GitHub holds the only copy it needs:
+
+```
+Remove-Item $HOME\cd_deploy_key, $HOME\cd_deploy_key.pub
+```
+
+### C4. First run (after the pull request is merged)
+
+1. On the server, get the new `deploy.sh` and compose file (the locked key runs the server's copy):
+
+   ```bash
+   cd ~/music-min-organizer && git pull --ff-only
+   ```
+
+2. Wait for CI on `main`, then the **CD** run. Its **Build and push** job creates the image package, and **Deploy** waits for approval.
+3. **Before approving**, make the package public so the server can pull it without a password (the repo is public, so the image holds nothing that isn't already public; secrets live only in the server's `.env`): your GitHub profile → **Packages** → `music-min-organizer` → **Package settings** → **Change visibility** → **Public**.
+4. Approve the deploy. The run should turn green, and `https://<your-domain>/api/health` should show the new commit as `version`.
+
+The first run has no previous version recorded, so it can't roll back on its own. From the second run on, it can.

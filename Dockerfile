@@ -25,8 +25,13 @@ COPY --from=frontend /app/frontend/dist frontend/dist
 # Database and uploaded chord sheets live here (mounted from ./data by docker-compose).
 VOLUME /app/data
 
+# The git commit this image was built from, shown by /api/health. Set by the CD pipeline
+# (--build-arg APP_VERSION=<sha>); a local build reports "dev".
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
+
 WORKDIR /app/backend
 EXPOSE 8000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --start-interval=2s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"
 CMD ["python", "-m", "uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]

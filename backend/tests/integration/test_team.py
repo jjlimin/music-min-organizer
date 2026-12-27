@@ -85,8 +85,11 @@ def test_lan_addresses_override_and_docker(admin, monkeypatch):
     assert admin.get("/api/admin/team-link").json()["lan_addresses"] == []
 
 
-def test_health(client):
-    assert client.get("/api/health").json() == {"ok": True}
+def test_health(client, monkeypatch):
+    monkeypatch.delenv("APP_VERSION", raising=False)
+    assert client.get("/api/health").json() == {"ok": True, "version": "dev"}
+    monkeypatch.setenv("APP_VERSION", "abc123")
+    assert client.get("/api/health").json() == {"ok": True, "version": "abc123"}
 
 
 def test_team_song_library(admin, client):

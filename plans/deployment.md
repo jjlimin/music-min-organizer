@@ -59,7 +59,7 @@ Team phones / admin laptop
 | `Caddyfile`: the domain, a reverse proxy to the app, and a `Strict-Transport-Security` (HSTS) header | HTTPS config; HSTS makes browsers always use HTTPS for the site |
 | Trust Caddy's forwarded client address (uvicorn `FORWARDED_ALLOW_IPS` in the production compose file) | Without it every visitor appears to come from Caddy, so the login limit would block everyone after one person's wrong guesses |
 | Production `.env` values: `COOKIE_SECURE=true`, `DOMAIN=...` | Login cookie only travels over HTTPS; Caddy knows which domain to get a certificate for |
-| `deploy.sh`: pull the latest `main`, rebuild, restart, remove old images | One command per update (see section 5) |
+| `deploy.sh`: pull the commit's image from GHCR, restart, wait for the health check | Run by the CD pipeline, or by hand (see section 5) |
 | [Runbook](runbook.md) with every server command | Nothing to remember by heart |
 
 ### Later PR: database migrations (Alembic)
@@ -150,21 +150,25 @@ Exact copy-paste commands are in the [runbook](runbook.md).
 
 ## 5. Updating the app
 
-Same workflow as today, plus one deploy step:
+Updated 2026-12-27: deploys are automated by a CD pipeline (`.github/workflows/cd.yml`). The commands are in the runbook (Part B; setup in Part C).
 
 ```
-1. Build the feature locally        (branch → PR → tests → merge to main)
-2. SSH into the server
-3. ./deploy.sh                      (git pull + rebuild + restart)
+1. Build the feature locally        (branch → PR → CI green → merge to main)
+2. CI runs again on main            (all jobs green)
+3. CD builds the image once         (tagged with the commit SHA, pushed to GHCR)
+4. Approve the deploy               (Actions → the CD run → Review deployments)
+5. CD deploys and checks            (deploy.sh over SSH, then /api/health must report the new SHA)
 ```
 
-- **Downtime:** a few seconds while the container restarts. Deploy when nobody is in the middle of a service.
-- **Data is safe:** `./data` lives outside the container, so rebuilds don't touch it.
-- **Database changes:** once Alembic is added, `deploy.sh` runs migrations. **Take a manual snapshot before deploying a database change.**
+- **Why an approval gate instead of deploying every merge:** the team uses the app live during services. Approval keeps control over *when* it changes (not on Sunday morning) while removing the manual steps.
+- **Why build in CI, not on the server:** the image that runs is the one CI tested, the 1 GB server stays free for the app, and every commit's image stays in the registry, so a rollback is a pull, not a rebuild.
+- **Downtime:** a second or two while the container restarts.
+- **Data is safe:** `./data` lives outside the container, so deploys don't touch it.
+- **Database changes:** once Alembic is added, `deploy.sh` runs migrations. **Take a manual snapshot before approving a deploy with a database change.**
 - **If an update breaks something:**
-  - code problem: `git checkout <previous commit>`, then `./deploy.sh` again (about 2 minutes)
+  - the deploy fails its health check: CD rolls back to the previous commit on its own and the run turns red
+  - found later: run the CD workflow by hand with the last good commit (seconds, nothing is rebuilt)
   - data problem: restore last night's snapshot (changes since then are lost)
-- **Optional later:** a GitHub Action that deploys automatically on every merge to `main`. Skip until manual deploys feel tedious. Manual deploys keep control over *when* the team's app changes (for example, not on Sunday morning).
 
 ---
 

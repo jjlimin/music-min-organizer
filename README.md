@@ -153,7 +153,7 @@ plans/              specs, database design, security review, deployment plan, ru
 - Caddy obtains and renews Let's Encrypt certificates automatically from a few lines of config, and it is the only thing listening publicly. 
 - The app's port is not exposed, and the firewall allows only 22, 80 and 443. 
 - Lightsail was chosen over EC2 due to the simplicity and small scale of the app, fixed monthly price, a simple firewall and one-click snapshots, with a migration path to EC2 through snapshot export if needed in the future. 
-- Deploying is one command (`deploy.sh`: pull, rebuild, restart, prune).
+- Deploys are automated (see [Continuous deployment](#continuous-deployment)). The server never builds: it pulls a tested image and restarts in a second or two.
 
 ---
 
@@ -207,6 +207,18 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 | Docker | builds the production image (not pushed) |
 
 Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Both coverage floors sit a few points under the current numbers, so a small refactor doesn't trip them but a feature merged without tests does. Raise them as coverage grows. Not covered by frontend tests on purpose, because the end-to-end suite covers them: the route table in `App.tsx`, and the modal's Tab focus trap, which needs real layout.
+
+### Continuous deployment
+
+[`.github/workflows/cd.yml`](.github/workflows/cd.yml) starts when CI passes on `main`:
+
+1. **Build once.** The production image is built a single time, tagged with the commit SHA and pushed to GitHub Container Registry. The image that ships is the one CI tested, and the 1 GB server never builds anything.
+2. **Approval gate.** The deploy job targets the `production` environment, which has a required reviewer. Nothing reaches the team until the deploy is approved, so it never changes during a Sunday service.
+3. **Deploy over SSH.** The runner runs [`deploy.sh`](deploy.sh) on the server: pull the image, restart, wait for the container's health check. The SSH key is locked to a forced command, so it can only run `deploy <full SHA>` or `current`, never a shell. The server's host key is pinned.
+4. **Smoke test.** `/api/health` returns the commit it was built from. The pipeline polls it through the public HTTPS URL until it reports the new SHA, which checks DNS, Caddy and the app together.
+5. **Automatic rollback.** If the deploy or the smoke test fails, the job redeploys the previous SHA (its image is still in the registry) and stays red so the failure is seen.
+
+Rolling back by hand is the same workflow run manually with an older commit: there is nothing to rebuild, so it takes seconds.
 
 Run the same checks locally:
 
