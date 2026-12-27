@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import LoginPage from './LoginPage.tsx'
 
 // The page talks to the backend through fetch. Here fetch is replaced with a fake, so the test
@@ -30,8 +30,6 @@ function renderLogin(from?: string) {
     </QueryClientProvider>,
   )
 }
-
-afterEach(() => vi.unstubAllGlobals())
 
 describe('LoginPage', () => {
   it('sends the password and goes to the admin home', async () => {
