@@ -8,5 +8,6 @@ httpx==0.28.1
 # lint (config in ruff.toml at the repo root)
 ruff==0.17.8
 
-# end-to-end journey (e2e/journey.py); after installing run: python -m playwright install chromium
+# end-to-end suite (e2e/); after installing run: python -m playwright install chromium
 playwright==1.58.0
+pytest-playwright==0.10.0

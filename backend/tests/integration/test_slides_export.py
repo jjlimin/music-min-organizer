@@ -1,13 +1,12 @@
+"""PowerPoint export of an event's lyrics."""
+
 from io import BytesIO
 
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.util import Inches
 
-from app.exports.slides import font_size_for
-
-from .test_events import make_event, put_lineup
-from .test_songs import make_song
+from tests.factories import make_event, make_song, put_lineup
 
 
 def slide_lines(prs):
@@ -66,9 +65,3 @@ def test_empty_lineup_rejected(admin):
 
 def test_export_requires_admin(client):
     assert client.get("/api/admin/events/1/export/slides.pptx").status_code == 401
-
-
-def test_font_size_bounds():
-    assert font_size_for("Short") == 66
-    assert font_size_for("\n".join(["line"] * 12)) == 34
-    assert font_size_for("x" * 200) == 34  # never below the readable minimum

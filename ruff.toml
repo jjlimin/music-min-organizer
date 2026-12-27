@@ -28,4 +28,4 @@ extend-immutable-calls = [
 ]
 
 [lint.isort]
-known-first-party = ["app"]
+known-first-party = ["app", "pages", "support", "tests"]

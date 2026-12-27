@@ -1,4 +1,4 @@
-"""Small real files for upload tests."""
+"""Small real files (PDF, PNG, JPG) for upload tests."""
 
 from io import BytesIO
 

@@ -1,5 +1,6 @@
-from .test_events import make_event, put_lineup
-from .test_songs import make_song
+"""Duplicating an event copies its details and lineup into an independent event."""
+
+from tests.factories import make_event, make_song, put_lineup
 
 
 def lineup_tuples(event):

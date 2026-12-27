@@ -1,3 +1,5 @@
+"""Tables, constraints, cascades and persistence of the SQLite database."""
+
 import datetime as dt
 
 import pytest
@@ -8,38 +10,12 @@ from sqlmodel import Session, select
 from app.main import create_app
 from app.models import Event, LineupItem, Song
 
-from .conftest import PASSWORD
-
 
 def test_creates_data_dir_and_tables(app, settings):
     assert settings.db_path.exists()
     assert settings.uploads_dir.is_dir()
     tables = set(inspect(app.state.engine).get_table_names())
     assert {"song", "event", "lineup_item", "setting"} <= tables
-
-
-def test_me_requires_login(client):
-    assert client.get("/api/auth/me").status_code == 401
-
-
-def test_wrong_password_rejected(client):
-    r = client.post("/api/auth/login", json={"password": "nope"})
-    assert r.status_code == 401
-    assert client.get("/api/auth/me").status_code == 401
-
-
-def test_login_and_logout(client):
-    r = client.post("/api/auth/login", json={"password": PASSWORD})
-    assert r.status_code == 200
-    assert "mmo_admin" in client.cookies
-    assert client.get("/api/auth/me").status_code == 200
-    client.post("/api/auth/logout")
-    assert client.get("/api/auth/me").status_code == 401
-
-
-def test_tampered_cookie_rejected(client):
-    client.cookies.set("mmo_admin", "forged-value")
-    assert client.get("/api/auth/me").status_code == 401
 
 
 def _seed(session: Session) -> tuple[Event, Song]:

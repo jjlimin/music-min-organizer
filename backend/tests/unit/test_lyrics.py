@@ -1,3 +1,5 @@
+"""Lyrics are split into slides the same way in Python and TypeScript (shared fixtures)."""
+
 import json
 from pathlib import Path
 
@@ -6,7 +8,7 @@ import pytest
 from app.lyrics import chunk_lyrics
 
 FIXTURES = json.loads(
-    (Path(__file__).resolve().parents[2] / "shared" / "lyrics_chunk_fixtures.json").read_text("utf-8")
+    (Path(__file__).resolve().parents[3] / "shared" / "lyrics_chunk_fixtures.json").read_text("utf-8")
 )
 
 

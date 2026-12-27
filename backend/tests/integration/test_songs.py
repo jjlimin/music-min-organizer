@@ -1,25 +1,13 @@
+"""Song library API: create, edit, search, delete, and chord sheet uploads."""
+
 import datetime as dt
 
 from sqlmodel import Session
 
 from app.files import MAX_UPLOAD_BYTES
 from app.models import Event, LineupItem
-
-from .samples import jpg_bytes, pdf_bytes, png_bytes
-
-
-def make_song(admin, **fields):
-    body = {"title": "Here I Am, Lord", "lyrics": "I, the Lord of sea and sky\n\nHere I am, Lord"}
-    body.update(fields)
-    r = admin.post("/api/admin/songs", json=body)
-    assert r.status_code == 201, r.text
-    return r.json()
-
-
-def upload(admin, song_id, data, filename="chords.pdf", mime="application/pdf"):
-    return admin.put(
-        f"/api/admin/songs/{song_id}/chord-file", files={"file": (filename, data, mime)}
-    )
+from tests.factories import make_song, upload_chords
+from tests.sample_files import jpg_bytes, pdf_bytes, png_bytes
 
 
 def test_songs_require_login(client):
@@ -71,7 +59,7 @@ def test_upload_pdf_png_jpg(admin, settings):
         (png_bytes(alpha=True), "screenshot.png", "image/png"),
         (jpg_bytes(), "photo.jpg", "image/jpeg"),
     ]:
-        r = upload(admin, song["id"], data, name, mime)
+        r = upload_chords(admin, song["id"], data, name, mime)
         assert r.status_code == 200, r.text
         assert r.json()["chord_file"] == {"name": name, "mime": mime}
         files = list(settings.uploads_dir.iterdir())
@@ -85,10 +73,10 @@ def test_upload_pdf_png_jpg(admin, settings):
 def test_upload_type_detected_by_content(admin, settings):
     song = make_song(admin)
     # Text file renamed to .pdf is still rejected.
-    r = upload(admin, song["id"], b"just some text", "fake.pdf", "application/pdf")
+    r = upload_chords(admin, song["id"], b"just some text", "fake.pdf", "application/pdf")
     assert r.status_code == 415
     # A real PNG with a wrong name is accepted as PNG.
-    r = upload(admin, song["id"], png_bytes(), "weird.txt", "text/plain")
+    r = upload_chords(admin, song["id"], png_bytes(), "weird.txt", "text/plain")
     assert r.status_code == 200
     assert r.json()["chord_file"]["mime"] == "image/png"
 
@@ -96,19 +84,19 @@ def test_upload_type_detected_by_content(admin, settings):
 def test_upload_too_big(admin):
     song = make_song(admin)
     big = b"%PDF-" + b"0" * MAX_UPLOAD_BYTES
-    assert upload(admin, song["id"], big).status_code == 413
+    assert upload_chords(admin, song["id"], big).status_code == 413
 
 
 def test_upload_corrupt_pdf(admin, settings):
     song = make_song(admin)
-    r = upload(admin, song["id"], b"%PDF-1.7\nthis is not really a pdf")
+    r = upload_chords(admin, song["id"], b"%PDF-1.7\nthis is not really a pdf")
     assert r.status_code == 400
     assert list(settings.uploads_dir.iterdir()) == []
 
 
 def test_remove_chord_file(admin, settings):
     song = make_song(admin)
-    upload(admin, song["id"], pdf_bytes())
+    upload_chords(admin, song["id"], pdf_bytes())
     r = admin.delete(f"/api/admin/songs/{song['id']}/chord-file")
     assert r.status_code == 200
     assert r.json()["chord_file"] is None
@@ -120,7 +108,7 @@ def test_delete_removes_song_from_lineups(admin, app, settings):
     first = make_song(admin, title="First")
     used = make_song(admin, title="Used")
     last = make_song(admin, title="Last")
-    upload(admin, used["id"], pdf_bytes())
+    upload_chords(admin, used["id"], pdf_bytes())
     with Session(app.state.engine) as s:
         event = Event(name="Sunday Mass", date=dt.date(2026, 11, 23))
         s.add(event)
