@@ -26,3 +26,7 @@ htmlcov/
 coverage.xml
 frontend/coverage/
 .ruff_cache/
+
+# End-to-end output (screenshots, downloads, traces)
+test-results/
+e2e-output/

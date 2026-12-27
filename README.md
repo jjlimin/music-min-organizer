@@ -102,8 +102,16 @@ frontend/src/
   pages/            admin screens
   pages/team/       read-only team screens
   api.ts            typed API client used through TanStack Query hooks
+backend/tests/
+  unit/             pure functions: no app, database or HTTP
+  integration/      the app through HTTP on a real SQLite database, one file per feature
+  factories.py      test data builders (songs, events, lineups) used by every test
+frontend/src/*.test.ts   Vitest unit tests, next to the code they test
+e2e/
+  tests/            Playwright tests, one file per user flow (pytest-playwright)
+  pages/            page objects: each screen's selectors and actions in one place
+  support/          API setup helpers, test data, read-only database checks
 shared/             test fixtures shared by the Python and TypeScript test suites
-e2e/journey.py      Playwright end-to-end script
 plans/              specs, database design, security review, deployment plan, runbook
 ```
 
@@ -159,13 +167,26 @@ Every change went through a branch and a pull request.
 
 ## Testing
 
-| Layer | Tool | What it covers |
-|---|---|---|
-| Backend | pytest | API routes, auth and rate limiting, security headers, event duplication, slide and chord-PDF generation, lyrics chunking |
-| Frontend | Vitest | Lyrics chunking (against the shared fixtures) and lineup logic |
-| End to end | Playwright | The full real-browser journey below, against the built app or the Docker image |
+The tests follow the test pyramid: many fast unit tests, a solid layer of integration tests, and a focused end-to-end suite.
 
-The end-to-end journey creates songs with chord sheets, builds a lineup (including songs created inline), drags to reorder, duplicates the event, walks the lineup on a phone-size screen through the team link, then downloads and checks every export. Any native browser popup fails the run. Afterwards it checks the database, the uploads folder and every downloaded file.
+| Layer | Tool | Where | What it covers |
+|---|---|---|---|
+| Unit | pytest | `backend/tests/unit/` | Lyrics chunking, slide font size, secret checks at startup, the login limiter |
+| Unit | Vitest | `frontend/src/*.test.ts` | Lyrics chunking (same shared fixtures as Python), slide editing, song search ranking |
+| Integration | pytest | `backend/tests/integration/` | Every API route through HTTP on a real database: auth and rate limiting, security headers, songs and uploads, events and lineups, duplication, PowerPoint and chord-PDF exports, the team link |
+| End to end | Playwright | `e2e/tests/` | Real browser flows against the built app or the Docker image |
+
+The end-to-end tests are independent: each one sets up the data it needs through the API, drives one flow through the UI with page objects, then checks the database, the uploads folder and every downloaded file. The flows are:
+- logging in
+- creating songs with PDF, PNG and JPG chord sheets
+- building a lineup from library songs and songs created inline, then dragging to reorder
+- duplicating an event and swapping a song
+- deleting a song a lineup uses
+- the three exports
+- the team view on a phone
+- the admin event page on a phone
+
+Any native browser popup fails the test.
 
 ### Continuous integration
 
@@ -174,9 +195,9 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 | Job | What it runs |
 |---|---|
 | Backend | `pytest` with coverage; fails below 95% (currently about 98%) |
-| Python lint | `ruff check` on the backend and the end-to-end script ([`ruff.toml`](ruff.toml)) |
+| Python lint | `ruff check` on the backend and the end-to-end suite ([`ruff.toml`](ruff.toml)) |
 | Frontend | `oxlint`, `vitest` with coverage, then `tsc -b && vite build` |
-| End to end | builds the frontend, then runs the Playwright journey in headless Chromium; screenshots and downloaded files are kept as a run artifact |
+| End to end | builds the frontend, then runs the Playwright suite in headless Chromium; screenshots, downloads and traces of failing tests are kept as a run artifact |
 | Docker | builds the production image (not pushed) |
 
 Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now: only the pure logic (lyrics, lineup) has unit tests, so the total is low.
@@ -254,16 +275,17 @@ Open http://localhost:8000. `--host 0.0.0.0` lets phones on the same Wi-Fi reach
 Tests run on your machine, not in Docker: the image only contains what the app needs to run. Do the **Without Docker** setup above first (even if you run the app with Docker), then:
 
 ```bash
-(cd backend && .venv/Scripts/python -m pytest -q)        # backend
-(cd frontend && npm test)                                 # frontend
+(cd backend && .venv/Scripts/python -m pytest -q)            # backend: all
+(cd backend && .venv/Scripts/python -m pytest -q -m unit)    # backend: only the fast unit tests
+(cd frontend && npm test)                                     # frontend
 
 # end to end (uses a throwaway data folder)
 backend/.venv/Scripts/python -m playwright install chromium   # once
 (cd frontend && npm run build)
-backend/.venv/Scripts/python e2e/journey.py
+backend/.venv/Scripts/python -m pytest e2e                     # add --headed to watch it
 ```
 
-The end-to-end script starts its own server on a temporary data folder, so your real `data/` is never touched. To run it against the Docker image instead, start a container on an empty folder with the test password, then point the script at it:
+The end-to-end suite starts its own server on a temporary data folder, so your real `data/` is never touched. Screenshots and downloads go to `test-results/`; add `--tracing retain-on-failure` to keep a Playwright trace of any failing test. To run it against the Docker image instead, start a container with the test password, then point the suite at it (the tests only check the data they create, so the folder doesn't have to be empty):
 
 ```bash
 mkdir /tmp/mmo-e2e-data
@@ -271,7 +293,7 @@ docker build -t music-min-organizer .
 docker run -d --name mmo-e2e -p 8765:8000 \
   -e ADMIN_PASSWORD=e2e-password -e SESSION_SECRET=e2e-session-secret-0123456789abcdef \
   -v /tmp/mmo-e2e-data:/app/data music-min-organizer
-backend/.venv/Scripts/python e2e/journey.py --url http://127.0.0.1:8765 --data-dir /tmp/mmo-e2e-data
+backend/.venv/Scripts/python -m pytest e2e --base-url http://127.0.0.1:8765 --data-dir /tmp/mmo-e2e-data
 docker rm -f mmo-e2e
 ```
 
