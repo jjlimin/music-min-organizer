@@ -1,16 +1,6 @@
-from .test_songs import make_song
+"""Events API: create, edit, list, delete, lineups and label suggestions."""
 
-
-def make_event(admin, **fields):
-    body = {"name": "Sunday Mass", "event_type": "Mass", "date": "2026-11-23"}
-    body.update(fields)
-    r = admin.post("/api/admin/events", json=body)
-    assert r.status_code == 201, r.text
-    return r.json()
-
-
-def put_lineup(admin, event_id, items):
-    return admin.put(f"/api/admin/events/{event_id}/lineup", json=items)
+from tests.factories import make_event, make_song, put_lineup
 
 
 def test_events_require_login(client):

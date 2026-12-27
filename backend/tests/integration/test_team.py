@@ -1,12 +1,7 @@
-from .samples import png_bytes
-from .test_events import make_event, put_lineup
-from .test_songs import make_song, upload
+"""Team share link: read-only access to events, songs and chord sheets without login."""
 
-
-def token_of(admin):
-    r = admin.get("/api/admin/team-link")
-    assert r.status_code == 200
-    return r.json()["token"]
+from tests.factories import make_event, make_song, put_lineup, team_token, upload_chords
+from tests.sample_files import png_bytes
 
 
 def test_team_link_requires_admin(client):
@@ -15,12 +10,12 @@ def test_team_link_requires_admin(client):
 
 
 def test_token_is_stable_and_long(admin):
-    t1, t2 = token_of(admin), token_of(admin)
+    t1, t2 = team_token(admin), team_token(admin)
     assert t1 == t2 and len(t1) >= 40
 
 
 def test_valid_and_invalid_token(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     assert client.get(f"/api/team/{token}/events").status_code == 200
     r = client.get("/api/team/wrong-token/events")
     assert r.status_code == 404
@@ -32,7 +27,7 @@ def test_no_token_created_yet_rejects_everything(client):
 
 
 def test_regenerate_kills_old_link(admin, client):
-    old = token_of(admin)
+    old = team_token(admin)
     new = admin.post("/api/admin/team-link/regenerate").json()["token"]
     assert new != old
     assert client.get(f"/api/team/{old}/events").status_code == 404
@@ -40,7 +35,7 @@ def test_regenerate_kills_old_link(admin, client):
 
 
 def test_team_sees_drafts_and_finals_with_lineup(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     song = make_song(admin, youtube_url="https://youtu.be/default")
     draft = make_event(admin, name="Draft one", date="2026-12-01")
     final = make_event(admin, name="Final one", date="2026-11-30", status="final")
@@ -60,17 +55,17 @@ def test_team_sees_drafts_and_finals_with_lineup(admin, client):
 
 
 def test_team_chord_file(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     song = make_song(admin)
     data = png_bytes()
-    upload(admin, song["id"], data, "c.png", "image/png")
+    upload_chords(admin, song["id"], data, "c.png", "image/png")
     r = client.get(f"/api/team/{token}/songs/{song['id']}/chord-file")
     assert r.status_code == 200 and r.content == data
     assert client.get(f"/api/team/bad/songs/{song['id']}/chord-file").status_code == 404
 
 
 def test_team_api_is_read_only(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     event = make_event(admin)
     song = make_song(admin)
     base = f"/api/team/{token}"
@@ -95,7 +90,7 @@ def test_health(client):
 
 
 def test_team_song_library(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     song = make_song(admin, title="Amazing Grace")
     r = client.get(f"/api/team/{token}/songs")
     assert r.status_code == 200
@@ -107,10 +102,10 @@ def test_team_song_library(admin, client):
 
 
 def test_team_chord_packet(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     with_chords = make_song(admin, title="Has chords")
     without = make_song(admin, title="No chords")
-    upload(admin, with_chords["id"], png_bytes(), "c.png", "image/png")
+    upload_chords(admin, with_chords["id"], png_bytes(), "c.png", "image/png")
     event = make_event(admin, name="Sunday Mass", date="2026-11-29")
     put_lineup(admin, event["id"], [
         {"song_id": with_chords["id"], "label": "Entrance"},
@@ -130,7 +125,7 @@ def test_team_chord_packet(admin, client):
 
 
 def test_team_chord_packet_errors(admin, client):
-    token = token_of(admin)
+    token = team_token(admin)
     song = make_song(admin)
     event = make_event(admin)
     put_lineup(admin, event["id"], [{"song_id": song["id"]}])

@@ -1,11 +1,12 @@
+"""Chord packet export: all chord sheets merged into one PDF in lineup order."""
+
 from io import BytesIO
 
 from PIL import Image
 from pypdf import PdfReader
 
-from .samples import jpg_bytes, pdf_bytes, png_bytes
-from .test_events import make_event, put_lineup
-from .test_songs import make_song, upload
+from tests.factories import make_event, make_song, put_lineup, upload_chords
+from tests.sample_files import jpg_bytes, pdf_bytes, png_bytes
 
 
 def page_sizes(content):
@@ -23,9 +24,9 @@ def test_chord_packet_merges_in_lineup_order(admin):
     b = make_song(admin, title="Transparent PNG")
     c = make_song(admin, title="No chords")
     d = make_song(admin, title="JPG")
-    upload(admin, a["id"], pdf_bytes(2), "a.pdf", "application/pdf")  # 612x792 pages
-    upload(admin, b["id"], png_bytes(alpha=True), "b.png", "image/png")  # tall -> portrait Letter
-    upload(admin, d["id"], jpg_bytes(), "d.jpg", "image/jpeg")  # wide -> landscape Letter
+    upload_chords(admin, a["id"], pdf_bytes(2), "a.pdf", "application/pdf")  # 612x792 pages
+    upload_chords(admin, b["id"], png_bytes(alpha=True), "b.png", "image/png")  # tall -> portrait Letter
+    upload_chords(admin, d["id"], jpg_bytes(), "d.jpg", "image/jpeg")  # wide -> landscape Letter
     event = make_event(admin, name="Sunday Mass", date="2026-11-29")
     put_lineup(admin, event["id"], [
         {"song_id": d["id"], "label": "Entrance"},
@@ -58,7 +59,7 @@ def test_no_chord_sheets_at_all(admin):
 
 def test_wide_transparent_screenshot_becomes_landscape_page(admin):
     a = make_song(admin)
-    upload(admin, a["id"], wide_png(), "wide.png", "image/png")
+    upload_chords(admin, a["id"], wide_png(), "wide.png", "image/png")
     event = make_event(admin)
     put_lineup(admin, event["id"], [{"song_id": a["id"]}])
     r = admin.get(f"/api/admin/events/{event['id']}/export/chords.pdf")
