@@ -4,6 +4,7 @@ Run with: uvicorn app.main:create_app --factory --port 8000
 If frontend/dist exists (after `npm run build`), the app is served on the same port.
 """
 
+import os
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Request
@@ -55,7 +56,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/api/health", include_in_schema=False)
     def health():
-        return {"ok": True}
+        # APP_VERSION is the git commit the Docker image was built from (set in the Dockerfile).
+        # The deploy pipeline checks it to confirm the new version is the one answering.
+        return {"ok": True, "version": os.environ.get("APP_VERSION", "dev")}
 
     app.include_router(auth.router)
 

@@ -1,11 +1,10 @@
 # Production: the app behind Caddy, which serves HTTPS and gets certificates automatically.
-# Used on the server (see plans/runbook.md):
-#   docker compose -f docker-compose.prod.yml up --build -d
+# The server never builds the app: it pulls the image the CD pipeline built and pushed to GHCR,
+# tagged with its git commit. ./deploy.sh (see plans/runbook.md) records that commit as IMAGE_TAG in .env.
 # Needs in .env: ADMIN_PASSWORD, SESSION_SECRET and DOMAIN (for example yourteam.duckdns.org).
 services:
   app:
-    build: .
-    image: music-min-organizer
+    image: ghcr.io/jjlimin/music-min-organizer:${IMAGE_TAG:?deploy.sh writes IMAGE_TAG into .env}
     env_file: .env
     environment:
       # Login cookie only travels over HTTPS.

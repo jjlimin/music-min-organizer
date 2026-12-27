@@ -1,0 +1,170 @@
+# CD: deploys main to the Lightsail server after CI passes on it.
+#
+#   1. build:  builds the Docker image once, tags it with the commit SHA and pushes it to GHCR.
+#   2. deploy: waits for approval (the "production" environment's required reviewer), then
+#              runs ./deploy.sh <sha> on the server over SSH, checks the live site, and
+#              rolls back to the previous commit if the check fails.
+#
+# Roll back by hand: Actions -> CD -> Run workflow, with the commit to go back to.
+# One-time setup (secrets, variables, environment, server key): plans/runbook.md, Part C.
+name: CD
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: "Commit on main to deploy (full or short SHA). Empty: the latest main."
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/jjlimin/music-min-organizer
+
+jobs:
+  build:
+    name: Build and push the image
+    # Only after a green CI run for a push to main, never for pull requests.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to GHCR with the workflow's own token, no personal token needed
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # full history: resolves short SHAs and checks the commit is on main
+      - name: Pick the commit to deploy
+        id: commit
+        env:
+          # Passed through env, never pasted into the script: a typed input can't inject shell code.
+          REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.commit || github.event.workflow_run.head_sha }}
+        run: |
+          sha="$(git rev-parse --verify --quiet "${REQUESTED:-origin/main}^{commit}")" || {
+            echo "::error::Unknown commit: $REQUESTED"; exit 1; }
+          if ! git merge-base --is-ancestor "$sha" origin/main; then
+            echo "::error::$sha is not on main. Only commits on main can be deployed."; exit 1
+          fi
+          git checkout --quiet "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Deploying $(git log -1 --format='%h %s')"
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Is this commit's image already in GHCR?
+        id: exists
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        # A rollback to an older commit reuses its image instead of building it again.
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"; echo "Image exists, not rebuilding."
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: docker/setup-buildx-action@v4
+        if: steps.exists.outputs.found == 'false'
+      - name: Build and push
+        if: steps.exists.outputs.found == 'false'
+        uses: docker/build-push-action@v7
+        with:
+          context: . # the checked-out commit (without this the action builds the triggering ref)
+          push: true
+          tags: ${{ env.IMAGE }}:${{ steps.commit.outputs.sha }}
+          build-args: APP_VERSION=${{ steps.commit.outputs.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to production
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    # Pauses here until a required reviewer approves ("Review deployments" on the run page).
+    environment:
+      name: production
+      url: ${{ vars.APP_URL }}
+    # One deploy at a time. A newer run waits instead of cancelling one that is halfway through.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SHA: ${{ needs.build.outputs.sha }}
+      APP_URL: ${{ vars.APP_URL }}
+    steps:
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+          SSH_TARGET: ${{ vars.DEPLOY_SSH_USER }}@${{ vars.DEPLOY_HOST }}
+        # The server's host key is pinned (StrictHostKeyChecking=yes): if anything else answers
+        # at that address, the connection fails instead of sending it the deploy.
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host server
+            HostName ${SSH_TARGET#*@}
+            User ${SSH_TARGET%@*}
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+            ConnectTimeout 20
+          EOF
+      - name: Remember the version that is live now
+        id: previous
+        run: |
+          previous="$(ssh server current)"
+          echo "sha=$previous" >> "$GITHUB_OUTPUT"
+          echo "Live now: ${previous:-unknown}"
+      - name: Deploy
+        run: |
+          # shellcheck disable=SC2029 # $SHA expands here on purpose
+          ssh server "deploy $SHA"
+      - name: Smoke test the live site
+        # Through the public URL, so it also checks DNS, Caddy and HTTPS. Retries while the
+        # app starts; passes only when the new commit is the one answering.
+        run: |
+          for attempt in $(seq 1 20); do
+            version="$(curl -fsS --max-time 5 "$APP_URL/api/health" | jq -r .version || true)"
+            if [ "$version" = "$SHA" ] && curl -fsS --max-time 5 -o /dev/null "$APP_URL/"; then
+              echo "Live and healthy: $SHA"; exit 0
+            fi
+            echo "Attempt $attempt: health reports '${version:-no answer}', waiting..."
+            sleep 5
+          done
+          echo "::error::$APP_URL does not report $SHA as healthy"
+          exit 1
+      - name: Roll back to the previous version
+        if: failure() && steps.previous.outputs.sha != '' && steps.previous.outputs.sha != env.SHA
+        env:
+          PREVIOUS: ${{ steps.previous.outputs.sha }}
+        run: |
+          echo "::warning::Deploy of $SHA failed. Rolling back to $PREVIOUS."
+          # shellcheck disable=SC2029 # $PREVIOUS expands here on purpose
+          ssh server "deploy $PREVIOUS"
+          version="$(curl -fsS --max-time 5 "$APP_URL/api/health" | jq -r .version)"
+          echo "Health after rollback reports: $version"
+          {
+            echo "### Deploy failed, rolled back"
+            echo "Tried \`$SHA\`, back on \`$PREVIOUS\`. The job stays red so the failure is seen."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Summary
+        if: success()
+        run: echo "### Deployed \`$SHA\` to $APP_URL" >> "$GITHUB_STEP_SUMMARY"
