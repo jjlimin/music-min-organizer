@@ -4,7 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.auth import MAX_FAILED_LOGINS, LoginLimiter
-from app.config import EXAMPLE_PASSWORD, EXAMPLE_SECRET, Settings, check_secrets, load_settings
+from app.config import EXAMPLE_PASSWORD, EXAMPLE_SECRET, check_secrets, load_settings
 from app.main import create_app
 
 from .conftest import PASSWORD

@@ -1,0 +1,9 @@
+# Coverage settings for the backend tests (pytest --cov). CI fails if total coverage drops below fail_under.
+[run]
+source = app
+branch = true
+
+[report]
+show_missing = true
+skip_covered = false
+fail_under = 95

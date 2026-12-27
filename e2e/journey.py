@@ -38,11 +38,11 @@ import datetime as dt
 import os
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import tempfile
 import time
-import ssl
 import urllib.request
 from pathlib import Path
 
@@ -70,7 +70,9 @@ def free_port() -> int:
 
 def lyrics_for(n: int) -> str:
     """Typical hymn: 3 verses + refrain, 4 lines each (about 20 lines)."""
-    verse = lambda v: "\n".join(f"Verse {v}, line {i}: song {n} sings of grace" for i in range(1, 5))
+    def verse(v: int) -> str:
+        return "\n".join(f"Verse {v}, line {i}: song {n} sings of grace" for i in range(1, 5))
+
     refrain = "\n".join(f"Refrain {i}: Alleluia, praise the Lord" for i in range(1, 5))
     return "\n\n".join([verse(1), refrain, verse(2), refrain, verse(3)])
 

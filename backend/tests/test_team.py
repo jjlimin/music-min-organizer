@@ -1,6 +1,6 @@
+from .samples import png_bytes
 from .test_events import make_event, put_lineup
 from .test_songs import make_song, upload
-from .samples import png_bytes
 
 
 def token_of(admin):

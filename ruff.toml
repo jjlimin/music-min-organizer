@@ -1,0 +1,31 @@
+# Ruff lint settings for all Python code (backend/ and e2e/). CI runs: ruff check .
+target-version = "py312"
+line-length = 120
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes: unused imports and variables, undefined names
+    "I",   # import sorting
+    "B",   # bugbear: likely bugs
+    "UP",  # pyupgrade: modern syntax for Python 3.12
+]
+ignore = [
+    "E501", # line length: not enforced (no formatter adopted yet)
+]
+
+[lint.flake8-bugbear]
+# FastAPI's dependency markers are meant to be called in parameter defaults.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Body",
+    "fastapi.Header",
+    "fastapi.Cookie",
+]
+
+[lint.isort]
+known-first-party = ["app"]

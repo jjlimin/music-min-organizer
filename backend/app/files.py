@@ -34,7 +34,7 @@ def _check_readable(data: bytes, mime: str) -> None:
             with Image.open(BytesIO(data)) as img:
                 img.verify()
     except Exception:
-        raise HTTPException(status_code=400, detail="The file looks damaged and can't be opened.")
+        raise HTTPException(status_code=400, detail="The file looks damaged and can't be opened.") from None
 
 
 async def read_chord_upload(upload: UploadFile) -> tuple[bytes, str, str]:

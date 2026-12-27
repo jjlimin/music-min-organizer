@@ -13,5 +13,12 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    coverage: {
+      provider: 'v8',
+      // All source files count, not just the ones a test imports, so the number is honest.
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.ts', 'src/types.ts', 'src/main.tsx'],
+      reporter: ['text', 'json-summary', 'html'],
+    },
   },
 })

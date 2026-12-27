@@ -15,7 +15,6 @@ from .config import Settings, load_settings
 from .db import init_db, make_engine
 from .routers import events, exports, songs, team
 
-
 # Added to every response.
 SECURITY_HEADERS = {
     # Other sites may not show the app in a frame (stops click-tricking the admin).
