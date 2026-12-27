@@ -36,6 +36,17 @@ export default defineConfig({
       include: ['src/**/*.{ts,tsx}'],
       exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/types.ts', 'src/main.tsx'],
       reporter: ['text', 'json-summary', 'html'],
+      // `npm run coverage` (and so CI) fails if any total drops below its floor. Each floor sits
+      // about 3 points under the coverage measured when it was set (2026-12-27: statements 91.7,
+      // branches 87.4, functions 90.1, lines 92.0), so small refactors don't trip it but a
+      // feature merged without tests does. Raise the floors as coverage grows; don't lower them
+      // to get a pull request through.
+      thresholds: {
+        statements: 89,
+        branches: 84,
+        functions: 87,
+        lines: 89,
+      },
     },
   },
 })
