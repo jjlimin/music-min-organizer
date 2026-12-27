@@ -1,11 +1,15 @@
 // Runs before every component test file (see `setupFiles` in vite.config.ts).
 import '@testing-library/jest-dom/vitest' // adds matchers such as toBeInTheDocument, toBeDisabled
 import { cleanup } from '@testing-library/react'
-import { afterEach } from 'vitest'
+import { afterEach, vi } from 'vitest'
 
 // Testing Library only unmounts rendered components by itself when test globals are on.
-// They are off here, so unmount after each test to keep tests independent.
-afterEach(() => cleanup())
+// They are off here, so unmount after each test to keep tests independent. Also undo any
+// faked globals (fetch from test/fakeApi.ts) so one test's fake server can't leak into the next.
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 // jsdom has no <dialog> behaviour yet. Our Modal calls showModal(), so give jsdom a minimal
 // version: it only toggles the `open` attribute (no inert page, no top layer). Esc is tested
