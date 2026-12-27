@@ -2,7 +2,11 @@
 
 # tests
 pytest==9.2.0
+pytest-cov==7.1.0
 httpx==0.28.1
+
+# lint (config in ruff.toml at the repo root)
+ruff==0.17.8
 
 # end-to-end journey (e2e/journey.py); after installing run: python -m playwright install chromium
 playwright==1.58.0

@@ -169,14 +169,25 @@ The end-to-end journey creates songs with chord sheets, builds a lineup (includi
 
 ### Continuous integration
 
-GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`, as four parallel jobs on a clean Ubuntu runner:
+GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on every pull request and every push to `main`, as five parallel jobs on a clean Ubuntu runner. `main` is protected: a pull request can only merge when every job is green.
 
 | Job | What it runs |
 |---|---|
-| Backend | `pytest` |
-| Frontend | `oxlint`, `vitest`, then `tsc -b && vite build` |
+| Backend | `pytest` with coverage; fails below 95% (currently about 98%) |
+| Python lint | `ruff check` on the backend and the end-to-end script ([`ruff.toml`](ruff.toml)) |
+| Frontend | `oxlint`, `vitest` with coverage, then `tsc -b && vite build` |
 | End to end | builds the frontend, then runs the Playwright journey in headless Chromium; screenshots and downloaded files are kept as a run artifact |
 | Docker | builds the production image (not pushed) |
+
+Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now: only the pure logic (lyrics, lineup) has unit tests, so the total is low.
+
+Run the same checks locally:
+
+```bash
+ruff check .                                   # Python lint (from the repo root)
+cd backend && python -m pytest --cov           # backend tests + coverage
+cd frontend && npm run coverage                # frontend tests + coverage
+```
 
 ---
 

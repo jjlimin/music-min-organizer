@@ -1,5 +1,5 @@
 # CI: runs every check on each pull request and on every push to main.
-# A pull request should only be merged when all four jobs are green.
+# A pull request should only be merged when all jobs are green.
 name: CI
 
 on:
@@ -36,9 +36,36 @@ jobs:
           cache-dependency-path: backend/requirements*.txt
       - name: Install dependencies
         run: pip install -r backend/requirements-dev.txt
-      - name: Run pytest
+      - name: Run pytest with coverage
         working-directory: backend
-        run: python -m pytest -v
+        # Fails if total coverage drops below fail_under in backend/.coveragerc.
+        # The coverage table is also added to this run's summary page.
+        run: >-
+          python -m pytest -v --cov --cov-report=term-missing
+          --cov-report=html --cov-report=markdown-append:"$GITHUB_STEP_SUMMARY"
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/htmlcov/
+          retention-days: 7
+          if-no-files-found: ignore
+
+  python-lint:
+    name: Python lint (ruff)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install ruff (version pinned in requirements-dev.txt)
+        run: pip install "$(grep '^ruff==' backend/requirements-dev.txt)"
+      - name: Run ruff
+        # --output-format=github marks each problem on the changed line in the pull request.
+        run: ruff check . --output-format=github
 
   frontend:
     name: Frontend lint, tests and build
@@ -58,8 +85,28 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Lint (oxlint)
         run: npm run lint
-      - name: Unit tests (vitest)
-        run: npm test
+      - name: Unit tests with coverage (vitest)
+        run: npm run coverage
+      - name: Add coverage to the run summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("fs");
+            if (!fs.existsSync("coverage/coverage-summary.json")) process.exit(0);
+            const t = JSON.parse(fs.readFileSync("coverage/coverage-summary.json", "utf8")).total;
+            const row = (k) => `| ${k} | ${t[k].pct}% | ${t[k].covered} / ${t[k].total} |`;
+            const lines = ["### Frontend coverage", "", "| Metric | Covered | Count |", "|---|---|---|",
+              ...["statements", "branches", "functions", "lines"].map(row), ""];
+            fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n"));
+          '
+      - name: Upload coverage report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-coverage
+          path: frontend/coverage/
+          retention-days: 7
+          if-no-files-found: ignore
       - name: Type-check and build
         run: npm run build
 

@@ -80,7 +80,7 @@ def require_admin(request: Request) -> None:
     try:
         _serializer(request).loads(token, max_age=SESSION_MAX_AGE)
     except BadSignature:
-        raise HTTPException(status_code=401, detail="Session expired, please log in again")
+        raise HTTPException(status_code=401, detail="Session expired, please log in again") from None
 
 
 class LoginIn(BaseModel):
