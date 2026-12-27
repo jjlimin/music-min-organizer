@@ -202,11 +202,11 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 |---|---|
 | Backend | `pytest` with coverage; fails below 95% (currently about 98%) |
 | Python lint | `ruff check` on the backend and the end-to-end suite ([`ruff.toml`](ruff.toml)) |
-| Frontend | `oxlint`, `vitest` with coverage, then `tsc -b && vite build` |
+| Frontend | `oxlint`, `vitest` with coverage (fails below 89% of lines and statements, 87% of functions, 84% of branches; currently about 92/92/90/87%), then `tsc -b && vite build` |
 | End to end | builds the frontend, then runs the Playwright suite in headless Chromium; screenshots, downloads and traces of failing tests are kept as a run artifact |
 | Docker | builds the production image (not pushed) |
 
-Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now (about 92% of lines). Left to the end-to-end suite on purpose: the route table in `App.tsx`, and the modal's Tab focus trap, which needs real layout.
+Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Both coverage floors sit a few points under the current numbers, so a small refactor doesn't trip them but a feature merged without tests does. Raise them as coverage grows. Not covered by frontend tests on purpose, because the end-to-end suite covers them: the route table in `App.tsx`, and the modal's Tab focus trap, which needs real layout.
 
 Run the same checks locally:
 

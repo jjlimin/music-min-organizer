@@ -86,6 +86,7 @@ jobs:
       - name: Lint (oxlint)
         run: npm run lint
       - name: Unit and component tests with coverage (vitest)
+        # Fails if a coverage total drops below its floor in coverage.thresholds (vite.config.ts).
         run: npm run coverage
       - name: Add coverage to the run summary
         if: always()
