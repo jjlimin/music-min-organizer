@@ -106,7 +106,10 @@ backend/tests/
   unit/             pure functions: no app, database or HTTP
   integration/      the app through HTTP on a real SQLite database, one file per feature
   factories.py      test data builders (songs, events, lineups) used by every test
-frontend/src/*.test.ts   Vitest unit tests, next to the code they test
+frontend/src/
+  *.test.ts         Vitest unit tests for pure logic, run in Node
+  **/*.test.tsx     component tests with React Testing Library, run in jsdom
+  test/setup.ts     component test setup: jest-dom matchers, cleanup, <dialog> stand-in
 e2e/
   tests/            Playwright tests, one file per user flow (pytest-playwright)
   pages/            page objects: each screen's selectors and actions in one place
@@ -173,6 +176,7 @@ The tests follow the test pyramid: many fast unit tests, a solid layer of integr
 |---|---|---|---|
 | Unit | pytest | `backend/tests/unit/` | Lyrics chunking, slide font size, secret checks at startup, the login limiter |
 | Unit | Vitest | `frontend/src/*.test.ts` | Lyrics chunking (same shared fixtures as Python), slide editing, song search ranking |
+| Component | Vitest + React Testing Library | `frontend/src/**/*.test.tsx` | Components rendered in jsdom and used the way a person would (by role and label): the modal's Esc, backdrop and discard-changes rules, the confirm dialog's busy and error states, copy with a blocked clipboard, song search by keyboard, login with a faked `fetch` |
 | Integration | pytest | `backend/tests/integration/` | Every API route through HTTP on a real database: auth and rate limiting, security headers, songs and uploads, events and lineups, duplication, PowerPoint and chord-PDF exports, the team link |
 | End to end | Playwright | `e2e/tests/` | Real browser flows against the built app or the Docker image |
 
@@ -200,7 +204,7 @@ GitHub Actions ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs on 
 | End to end | builds the frontend, then runs the Playwright suite in headless Chromium; screenshots, downloads and traces of failing tests are kept as a run artifact |
 | Docker | builds the production image (not pushed) |
 
-Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now: only the pure logic (lyrics, lineup) has unit tests, so the total is low.
+Coverage tables appear on each run's summary page, and the full HTML reports are kept as run artifacts. Frontend coverage is report-only for now: the pure logic and the shared building blocks (modal, dialogs, song picker, login) are tested, but most pages are not yet, so the total is low.
 
 Run the same checks locally:
 

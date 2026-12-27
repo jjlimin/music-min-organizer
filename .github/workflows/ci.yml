@@ -85,7 +85,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Lint (oxlint)
         run: npm run lint
-      - name: Unit tests with coverage (vitest)
+      - name: Unit and component tests with coverage (vitest)
         run: npm run coverage
       - name: Add coverage to the run summary
         if: always()
